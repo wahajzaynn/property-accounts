@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<title>Estate Ledger – Property Accounts</title>
+<style>
+:root{--bg:#0b0b0e;--c:#1a1a1f;--v:#6d5dfc;--g:#34d399;--r:#ff5a6a;--m:#8b8b98;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:#050507}
+body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#app{max-width:520px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
+#app::before{content:"";position:absolute;top:-140px;right:-100px;width:340px;height:340px;background:radial-gradient(circle,#6d5dfc,transparent 65%);opacity:.5;pointer-events:none}
+.top{position:relative;padding:18px 20px 4px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.who{display:flex;align-items:center;gap:12px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--v);display:grid;place-items:center;font-weight:700;font-size:17px}
+.mu{color:var(--m);font-size:12px}
+h2{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.rb{width:42px;height:42px;border-radius:50%;border:0;background:var(--c);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:300;cursor:pointer}
+.rb.v{background:var(--v)}
+.big{font-size:42px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:2px 0 18px;font-variant-numeric:tabular-nums}
+.pills{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pill{display:flex;align-items:center;gap:10px;background:var(--c);border-radius:18px;padding:12px;min-width:0}
+.pill b{font-size:15px;display:block;font-variant-numeric:tabular-nums}
+.pills .pill:last-child:nth-child(odd){grid-column:1/-1}
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ib.up{background:#e3f8ef;color:#0f9d62}.ib.dn{background:#ffe9ec;color:#e0364a}.ib.nt{background:#eeeaff;color:var(--v)}
+.pill .ib.up{background:rgba(52,211,153,.18);color:var(--g)}.pill .ib.dn{background:rgba(255,90,106,.18);color:var(--r)}
+.pos{color:var(--g)}.neg{color:var(--r)}
+svg text{fill:#6e6e7a;font-size:11px}
+.wal{display:flex;gap:12px;overflow-x:auto;padding:10px 0 22px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.wc{flex:0 0 164px;scroll-snap-align:start;border-radius:22px;padding:16px;background:var(--c)}
+.wc.a{background:linear-gradient(145deg,#7a6cff,#4a3bd6)}
+.wi{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;margin-bottom:14px}
+.wc .mu{color:rgba(255,255,255,.6)}.wc b{font-size:18px;display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.wh{position:relative;background:#fff;color:#111;border-radius:30px 30px 0 0;padding:18px 18px 130px;min-height:55vh}
+.seg{display:flex;background:#f0f0f5;border-radius:999px;padding:4px;margin-bottom:8px}
+.seg button{flex:1;border:0;border-radius:999px;padding:10px;font:inherit;font-weight:600;background:transparent;color:#6b6b78;cursor:pointer}
+.seg button.on{background:#111;color:#fff}
+.sec{color:#8b8b98;font-size:12px;margin:4px 0 2px}
+.it{display:flex;align-items:center;gap:12px;padding:13px 0}
+.it+.it{border-top:1px solid #efeff4}
+.it .t{font-weight:600}.it small{display:block;color:#8b8b98;font-size:12px}.it small.neg{color:#e0364a}
+.am{margin-left:auto;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.am.up{color:#0f9d62}.am.dn{color:#e0364a}
+.cb{background:#111;color:#fff;border:0;border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;margin-right:6px}
+.lk{border:0;background:none;color:var(--v);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:8px 4px}
+.pk{display:flex;align-items:center;gap:12px;color:#111;font-size:15px;font-weight:600;margin:0;cursor:pointer}.pk input{width:22px;height:22px;margin:0;flex:none;accent-color:#111}.pk small{font-weight:400;color:#8b8b98}.ln.on{background:#f7f7fb;border-radius:14px;padding:10px 12px}.ln [hidden]{display:none}
+.emp{color:#8b8b98;text-align:center;padding:36px 12px}
+.nv{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;background:#fff;border-radius:26px 26px 0 0;display:flex;justify-content:space-around;align-items:flex-start;padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.4);z-index:5}
+.nv a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#a0a0ac;cursor:pointer;min-width:62px}
+.nv a.on{color:#111}
+.plus{width:56px;height:56px;margin-top:-32px;border-radius:50%;border:0;background:#111;color:#fff;font-size:30px;font-weight:300;line-height:1;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.ov{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sh{background:#fff;color:#111;border-radius:28px 28px 0 0;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px))}
+.sh h3,.wh h3{font-size:18px;margin-bottom:14px}
+.sh label,.wh label{display:block;color:#6b6b78;font-size:12px;margin-bottom:12px}
+input,select{display:block;width:100%;margin-top:6px;background:#f3f3f7;border:1px solid #e6e6ee;color:#111;border-radius:14px;padding:12px;font:inherit;font-size:16px}
+.bk{background:#111;color:#fff;border:0;border-radius:999px;padding:13px 20px;font:inherit;font-weight:600;cursor:pointer}
+.bk.g{background:#f0f0f5;color:#111}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.err{color:#e0364a;margin-bottom:10px}
+.ln{padding:10px 0;border-bottom:1px solid #efeff4;margin-bottom:6px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--v);outline-offset:2px}
+textarea{display:block;width:100%;margin-top:6px;background:#f3f3f7;border:1px solid #e6e6ee;color:#111;border-radius:14px;padding:12px;font:inherit;font-size:13px;min-height:110px}
+.al{background:#fff6e5;border-radius:16px;padding:4px 14px;margin-bottom:14px}
+.al .it+.it{border-top:1px solid #f3e6c8}
+.ib.wn{background:#fff0cf;color:#b7791f}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:#eeeaff;color:#5b4bd6;margin-left:6px;vertical-align:middle}
+.tag.g{background:#e3f8ef;color:#0f9d62}.tag.r{background:#ffe9ec;color:#e0364a}.tag.y{background:#fff0cf;color:#b7791f}
+.nv a,.nv button.plus{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="app"><main id="main"></main><nav class="nv" id="nav" aria-label="Sections"></nav></div>
+<div id="ov"></div>
+<script>
+const K='estate.v1',$=s=>document.querySelector(s);
+const blank=()=>({v:1,co:{name:'My Properties',cur:'AED',trn:''},properties:[],leases:[],rent:[],expenses:[],loans:[],loanpay:[],capital:[]});
+let db;try{db=JSON.parse(localStorage.getItem(K))}catch(_){}
+db=db&&db.properties?{...blank(),...db}:blank();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(_){}};
+const n=x=>+x||0,uid=()=>Math.random().toString(36).slice(2,9),today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=v=>db.co.cur+' '+n(v).toLocaleString('en',{maximumFractionDigits:2});
+const cp=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(v<1e4?1:0)+'k':Math.round(v)+'';
+const pct=v=>(n(v)*100).toFixed(1)+'%';
+const sum=(a,f)=>a.reduce((s,x)=>s+n(f(x)),0);
+const mon=()=>today().slice(0,7);
+const day=s=>new Date(s+'T00:00:00');
+const daysTo=s=>Math.round((day(s)-day(today()))/864e5);
+const addDays=(s,d)=>{const x=day(s);x.setDate(x.getDate()+d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+
+/* ---------- lookups and rules ---------- */
+const PER={Monthly:12,Quarterly:4,'Half-yearly':2,Yearly:1};
+const annual=l=>n(l.rent)*(PER[l.freq]||12);
+const pr=id=>db.properties.find(p=>p.id==id);
+const pname=id=>id?(pr(id)||{name:'(deleted)'}).name:'General';
+const lname=id=>(db.loans.find(l=>l.id==id)||{lender:'(deleted)'}).lender;
+const impr=x=>x.kind=='Improvement';
+const cost=p=>n(p.price)+n(p.fees)+sum(db.expenses.filter(x=>x.property==p.id&&impr(x)),x=>x.amount);
+const lbal=l=>n(l.amount)-sum(db.loanpay.filter(x=>x.loan==l.id),x=>x.principal);
+const isActive=l=>l.start<=today()&&today()<=l.end;
+const actLease=id=>db.leases.find(l=>l.property==id&&isActive(l));
+const occ=p=>p.status=='Sold'?'Sold':actLease(p.id)?'Rented':'Vacant';
+const CATS=['Maintenance and repairs','Service charge','Utilities','Insurance','Agent and brokerage','Management fee','Municipality and property tax','Legal and admin','Furnishing','Renovation','Other'];
+
+function pstat(p){const id=p.id,from=addDays(today(),-365),inY=x=>x.date>from;
+ const R=db.rent.filter(x=>x.property==id),X=db.expenses.filter(x=>x.property==id&&!impr(x)),
+  Ls=db.loans.filter(l=>l.property==id),LP=db.loanpay.filter(x=>Ls.some(l=>l.id==x.loan));
+ const rent=sum(R,x=>x.paid),exp=sum(X,x=>x.amount),int=sum(LP,x=>x.interest),
+  noi12=sum(R.filter(inY),x=>x.paid)-sum(X.filter(inY),x=>x.amount),
+  c=cost(p),sold=p.status=='Sold',val=sold?0:(n(p.value)||c),lb=sum(Ls,lbal),L=actLease(id);
+ return{rent,exp,int,noi:rent-exp,net:rent-exp-int,noi12,cost:c,val,lb,eq:val-lb,gain:sold?0:val-c,
+  sale:sold?n(p.salePrice)-n(p.saleCosts)-c:0,gross:L&&val?annual(L)/val:0,ny:val?noi12/val:0}}
+
+function calc(){
+ const P=db.properties.map(p=>({p,s:pstat(p)}));
+ const rent=sum(db.rent,x=>x.paid),due=sum(db.rent,x=>x.due),
+  opx=sum(db.expenses.filter(x=>!impr(x)),x=>x.amount),imp=sum(db.expenses.filter(impr),x=>x.amount),
+  int=sum(db.loanpay,x=>x.interest),prin=sum(db.loanpay,x=>x.principal),
+  inv=sum(db.capital.filter(x=>x.type=='Investment'),x=>x.amount),wd=sum(db.capital.filter(x=>x.type=='Withdrawal'),x=>x.amount),
+  buy=sum(db.properties.filter(p=>p.cash!='No'),p=>n(p.price)+n(p.fees)),
+  sold=sum(db.properties.filter(p=>p.status=='Sold'),p=>n(p.salePrice)-n(p.saleCosts)),
+  borrowed=sum(db.loans.filter(l=>l.rec!='No'),l=>l.amount),
+  dep=sum(db.leases.filter(l=>l.depst!='Returned'),l=>l.deposit),
+  val=sum(P,o=>o.s.val),loans=sum(db.loans,lbal);
+ const cash=inv-wd+rent+dep-opx-imp-buy+sold+borrowed-prin-int;
+ return{P,rent,due,od:due-rent,opx,imp,int,net:rent-opx-int,saleProfit:sum(P,o=>o.s.sale),cash,dep,val,loans,nw:val+cash-dep-loans,inv,wd}}
+
+/* ---------- icons ---------- */
+const P={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',rent:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',bld:'<path d="M4 21V5l8-2v18"/><path d="M12 9h8v12"/><path d="M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',up:'<path d="M7 17L17 7M9 7h8v8"/>',dn:'<path d="M7 7l10 10M17 9v8H9"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[k]}</svg>`;
+
+/* ---------- record types ---------- */
+const M={
+properties:{t:'Properties',add:'New property',
+ f:[['name','Property name','text'],['loc','Location or address','text','o'],['type','Type',['Apartment','Villa','Townhouse','Office','Shop','Warehouse','Land','Other']],['date','Date bought','date'],['price','Purchase price','number'],['fees','Purchase costs (transfer fee, agent commission)','number','o'],['value','Current market value (blank = use cost)','number','o'],['cash','Paid from this ledger? (choose No if you owned it before using this app)',['Yes','No']],['status','Status',['Owned','For sale','Sold']],['saleDate','Sale date (only if sold)','date','o'],['salePrice','Sale price (only if sold)','number','o'],['saleCosts','Selling costs (only if sold)','number','o']],
+ i:x=>{const s=pstat(x);return[x.name,[x.type,occ(x),x.status=='For sale'?'For sale':''].filter(Boolean).join(' · ')+(x.loc?' · '+x.loc:''),x.status=='Sold'?n(x.salePrice):(n(x.value)||cost(x)),2,x.status=='Sold'?'Profit on sale '+fmt(s.sale):s.lb>0?'Loan balance '+fmt(s.lb):'']},
+ mk(v){const sold=v.status=='Sold';if(sold&&!(n(v.salePrice)>0))return'Enter the sale price.';if(!(n(v.price)>=0))return'Enter the purchase price.';return{name:v.name,loc:v.loc,type:v.type,date:v.date,price:n(v.price),fees:n(v.fees),value:n(v.value),cash:v.cash,status:v.status,saleDate:sold?v.saleDate:'',salePrice:sold?n(v.salePrice):0,saleCosts:sold?n(v.saleCosts):0}},
+ sum:()=>{const c=calc();return[['Portfolio value',fmt(c.val)],['Equity after loans',fmt(c.val-c.loans),'pos']]}},
+leases:{t:'Leases',add:'New lease',
+ f:[['property','Property','prop'],['tenant','Tenant name','text'],['start','Lease start','date'],['end','Lease end','date'],['rent','Rent per payment','number'],['freq','Payment frequency',['Monthly','Quarterly','Half-yearly','Yearly']],['deposit','Security deposit received','number','o'],['depst','Deposit status',['Held','Returned']]],
+ i:x=>{const a=isActive(x),d=daysTo(x.end);return[x.tenant,pname(x.property)+' · '+x.start+' to '+x.end+' · '+x.freq,x.rent,1,a?(d<=60?'Ends in '+d+' days':''):(x.end<today()?'Expired':'Starts later')]},
+ mk(v){if(!pr(v.property))return'Add a property first.';if(v.end<v.start)return'The end date is before the start date.';if(!(n(v.rent)>0))return'Enter the rent amount.';return{property:v.property,tenant:v.tenant,start:v.start,end:v.end,rent:n(v.rent),freq:v.freq,deposit:n(v.deposit),depst:v.depst}},
+ sum:()=>{const A=db.leases.filter(isActive);return[['Active leases',A.length],['Contracted rent a year',fmt(sum(A,annual)),'pos'],['Deposits held',fmt(calc().dep)]]}},
+rent:{t:'Rent',add:'New rent entry',
+ f:[['date','Date received','date'],['lease','Lease','lease'],['period','Rent period','month'],['method','Method',['Bank','Cash','Cheque','Card']],['due','Amount due (blank = lease rent)','number','o'],['paid','Received now (blank = in full)','number','o']],
+ i:x=>[x.tenant,pname(x.property)+' · '+x.period+' · '+x.method+' · '+x.date,x.due,1,x.due-x.paid>0.005?'Balance '+fmt(x.due-x.paid):'',x.due-x.paid>0.005],
+ mk(v){const l=db.leases.find(x=>x.id==v.lease);if(!l)return'Add a lease first (Menu, then Leases).';const due=v.due===''?n(l.rent):n(v.due),paid=v.paid===''?due:n(v.paid);if(!(due>0))return'The amount due must be more than zero.';if(paid>due+1e-9)return'Received is more than the amount due.';return{date:v.date,lease:l.id,property:l.property,tenant:l.tenant,period:v.period,method:v.method,due,paid}},
+ sum:()=>{const c=calc();return[['Rent received',fmt(c.rent),'pos'],['This month',fmt(sum(db.rent.filter(x=>x.date.startsWith(mon())),x=>x.paid))],['Rent outstanding',fmt(c.od),'neg']]}},
+expenses:{t:'Expenses',add:'New expense',
+ f:[['date','Date','date'],['property','Property','propg'],['kind','Treatment (an improvement adds to the property cost)',['Operating expense','Improvement']],['category','Category',CATS],['note','Description','text','o'],['amount','Amount','number']],
+ i:x=>[x.category,(impr(x)?'Improvement · ':'')+pname(x.property)+(x.note?' · '+x.note:'')+' · '+x.date,x.amount,0],
+ mk(v){if(!(n(v.amount)>0))return'Enter the amount.';if(v.kind=='Improvement'&&!v.property)return'Choose the property this improvement belongs to.';return v},
+ sum:()=>[['Operating expenses',fmt(calc().opx)],['This month',fmt(sum(db.expenses.filter(x=>!impr(x)&&x.date.startsWith(mon())),x=>x.amount))],['Improvements',fmt(calc().imp)]]},
+loans:{t:'Loans',add:'New loan',
+ f:[['lender','Lender or loan name','text'],['property','Property','propg'],['date','Loan start date','date'],['amount','Amount borrowed (or the balance when you started using this app)','number'],['rate','Interest rate % (optional)','number','o'],['rec','Money received into this ledger? (No if the loan already existed)',['Yes','No']]],
+ i:x=>[x.lender,pname(x.property)+' · balance '+fmt(lbal(x))+(n(x.rate)?' · '+x.rate+'%':''),x.amount,2],
+ mk(v,id){if(!(n(v.amount)>0))return'Enter the loan amount.';const old=id&&db.loans.find(l=>l.id==id);if(old&&n(v.amount)<n(old.amount)-lbal(old)-1e-9)return'The amount is lower than the principal already repaid.';return{...v,amount:n(v.amount),rate:n(v.rate)}},
+ sum:()=>{const c=calc();return[['Borrowed',fmt(sum(db.loans,l=>l.amount))],['Balance owed',fmt(c.loans),'neg']]}},
+loanpay:{t:'Loan payments',add:'New loan payment',
+ f:[['date','Date','date'],['loan','Loan','loan'],['principal','Principal paid (reduces the loan)','number','o'],['interest','Interest paid (counts as an expense)','number','o']],
+ i:x=>[lname(x.loan),'Principal '+fmt(x.principal)+' · Interest '+fmt(x.interest)+' · '+x.date,n(x.principal)+n(x.interest),0],
+ mk(v,id){const l=db.loans.find(x=>x.id==v.loan);if(!l)return'Add a loan first (Menu, then Loans).';const p=n(v.principal),i=n(v.interest);if(!(p+i>0))return'Enter the principal, the interest, or both.';const old=id&&db.loanpay.find(x=>x.id==id),room=lbal(l)+(old&&old.loan==l.id?n(old.principal):0);if(p>room+1e-9)return'Principal is more than the '+fmt(Math.max(room,0))+' still owed.';return{date:v.date,loan:l.id,principal:p,interest:i}},
+ sum:()=>{const c=calc();return[['Principal repaid',fmt(sum(db.loanpay,x=>x.principal))],['Interest paid',fmt(c.int)]]}},
+capital:{t:'Capital',add:'New capital entry',
+ f:[['date','Date','date'],['type','Type',['Investment','Withdrawal']],['party','Owner or partner','text'],['amount','Amount','number']],
+ i:x=>[x.party,x.type+' · '+x.date,x.amount,x.type=='Investment'?1:0],mk:v=>v,
+ sum:()=>[['Invested',fmt(sum(db.capital.filter(x=>x.type=='Investment'),x=>x.amount)),'pos'],['Withdrawn',fmt(sum(db.capital.filter(x=>x.type=='Withdrawal'),x=>x.amount))]]}
+};
+const pages=[['dashboard','Dashboard'],['properties','Properties'],['leases','Leases'],['rent','Rent'],['expenses','Expenses'],['loans','Loans'],['loanpay','Loan payments'],['capital','Capital'],['settings','Settings']];
+
+/* ---------- dashboard ---------- */
+function months(){const r=[],d=new Date();for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1),k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'),f=a=>a.filter(y=>(y.date||'').startsWith(k));
+ r.push({l:x.toLocaleString('en',{month:'short'}),rev:sum(f(db.rent),s=>s.paid),cost:sum(f(db.expenses.filter(z=>!impr(z))),s=>s.amount)+sum(f(db.loanpay),s=>s.interest)})}return r}
+function chart(){const ms=months(),mx=Math.max(1,...ms.flatMap(m=>[m.rev,m.cost])),X=i=>56+i*98,Y=v=>150-v/mx*120;
+ const sm=k=>ms.map((m,i)=>{const x=X(i),y=Y(m[k]);if(!i)return`M${x} ${y}`;const p=X(i-1),q=Y(ms[i-1][k]),h=(x-p)/2;return`C${p+h} ${q} ${x-h} ${y} ${x} ${y}`}).join(' ');
+ const dot=(k,c)=>`<circle cx="${X(5)}" cy="${Y(ms[5][k])}" r="6" fill="${c}" stroke="#0b0b0e" stroke-width="3"/>`;
+ const gl=[0,1,2,3].map(j=>{const v=mx*j/3,y=Y(v);return`<line x1="40" x2="590" y1="${y}" y2="${y}" stroke="#25252c"/><text x="0" y="${y+4}">${cp(v)}</text>`}).join('');
+ return `<svg viewBox="0 0 600 190" width="100%" style="margin:16px 0 0" role="img" aria-label="Rent income and costs by month"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity=".25"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient></defs>${gl}<path d="${sm('rev')} L${X(5)} 150 L${X(0)} 150Z" fill="url(#gr)"/><path d="${sm('rev')}" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/><path d="${sm('cost')}" fill="none" stroke="#ff5a6a" stroke-width="3" stroke-linecap="round"/>${dot('rev','#34d399')}${dot('cost','#ff5a6a')}${ms.map((m,i)=>`<text x="${X(i)}" y="180" text-anchor="middle">${m.l}</text>`).join('')}</svg><div class="mu" style="margin-top:2px"><span class="pos">&#9679;</span> Rent received &nbsp; <span class="neg">&#9679;</span> Costs (expenses + loan interest)</div>`}
+
+let tab='tx';
+function dash(){
+ const c=calc();
+ const rec=[...db.rent.filter(x=>n(x.paid)>0).map(x=>['Rent received',x.date,x.tenant+' · '+pname(x.property),x.paid,1]),
+  ...db.expenses.map(x=>[impr(x)?'Improvement':'Expense',x.date,x.category+' · '+pname(x.property),x.amount,0]),
+  ...db.loanpay.map(x=>['Loan payment',x.date,lname(x.loan),n(x.principal)+n(x.interest),0]),
+  ...db.capital.map(x=>['Capital '+x.type.toLowerCase(),x.date,x.party,x.amount,x.type=='Investment'?1:0]),
+  ...db.properties.filter(p=>p.cash!='No').map(p=>['Property bought',p.date,p.name,n(p.price)+n(p.fees),0]),
+  ...db.properties.filter(p=>p.status=='Sold').map(p=>['Property sold',p.saleDate,p.name,n(p.salePrice)-n(p.saleCosts),1])]
+  .sort((a,b)=>(b[1]||'').localeCompare(a[1]||'')).slice(0,8);
+ const tx=rec.map(r=>`<div class="it"><span class="ib ${r[4]?'up':'dn'}">${svg(r[4]?'up':'dn')}</span><div><div class="t">${e(r[2]||r[0])}</div><small>${e(r[0])} · ${e(r[1])}</small></div><div class="am ${r[4]?'up':'dn'}">${r[4]?'+':'-'}${fmt(r[3])}</div></div>`).join('')||'<p class="emp">No activity yet. Add your first property from the + button, then a lease and your rent.</p>';
+ const pf=c.P.map(({p,s})=>`<div class="it"><span class="ib nt">${svg('bld')}</span><div><div class="t">${e(p.name)}<span class="tag ${p.status=='Sold'?'':occ(p)=='Rented'?'g':'y'}">${occ(p)}</span></div>${p.status=='Sold'?`<small>Profit on sale ${fmt(s.sale)}</small>`:`<small>Gross yield ${pct(s.gross)} · net yield (12 mo) ${pct(s.ny)}</small><small>Value ${fmt(s.val)} · Loan ${fmt(s.lb)} · Equity ${fmt(s.eq)}</small>`}</div><div class="am ${s.net>=0?'up':'dn'}">${fmt(s.net)}<small>net income</small></div></div>`).join('')
+  +(c.P.length?`<div class="it"><div class="t">Profit on sales</div><div class="am ${c.saleProfit>=0?'up':'dn'}">${fmt(c.saleProfit)}</div></div><div class="it"><div class="t">Total net income</div><div class="am ${c.net>=0?'up':'dn'}">${fmt(c.net)}</div></div>`:'<p class="emp">Add a property to see how each one performs.</p>');
+ const al=[],od=db.rent.filter(x=>x.due-x.paid>0.005);
+ if(od.length)al.push(['Rent outstanding',od.length+(od.length>1?' payments':' payment')+' not fully collected',c.od]);
+ db.leases.filter(l=>isActive(l)&&daysTo(l.end)<=60).sort((a,b)=>a.end.localeCompare(b.end)).forEach(l=>al.push(['Lease ending: '+l.tenant,pname(l.property)+' · in '+daysTo(l.end)+' days ('+l.end+')',0]));
+ db.properties.filter(p=>p.status!='Sold'&&!actLease(p.id)).forEach(p=>al.push(['Vacant: '+p.name,p.status=='For sale'?'For sale, no active lease':'No active lease',0]));
+ const alh=al.length?`<div class="sec">Needs attention</div><div class="al">${al.map(a=>`<div class="it"><span class="ib wn">${svg('bell')}</span><div><div class="t">${e(a[0])}</div><small>${e(a[1])}</small></div>${a[2]?`<div class="am dn">${fmt(a[2])}</div>`:''}</div>`).join('')}</div>`:'';
+ const wal=[['Net income',c.net,'up'],['Property value',c.val,'bld'],['Loans owed',c.loans,'dn'],['Rent outstanding',c.od,'rent'],['Deposits held',c.dep,'key'],['Net worth',c.nw,'home']].map((w,i)=>`<div class="wc${i?'':' a'}"><span class="wi">${svg(w[2])}</span><div class="mu">${w[0]}</div><b>${fmt(w[1])}</b></div>`).join('');
+ return `<div class="top"><div class="bar"><div class="who"><span class="av">${e((db.co.name||'E')[0].toUpperCase())}</span><div><div class="mu">Welcome back</div><b>${e(db.co.name)}</b></div></div><button class="rb" data-p="settings" aria-label="Settings">${svg('gear')}</button></div>
+ <div class="mu" style="margin-top:24px">Cash balance</div><div class="big">${fmt(c.cash)}</div>
+ <div class="pills"><div class="pill"><span class="ib up">${svg('up')}</span><div><div class="mu">Rent received</div><b>${fmt(c.rent)}</b></div></div><div class="pill"><span class="ib dn">${svg('dn')}</span><div><div class="mu">Expenses + interest</div><b>${fmt(c.opx+c.int)}</b></div></div></div>
+ ${chart()}<div class="wal">${wal}</div></div>
+ <div class="wh">${alh}<div class="seg"><button data-tab="tx" class="${tab=='tx'?'on':''}">Activity</button><button data-tab="an" class="${tab=='an'?'on':''}">Properties</button></div>${tab=='tx'?tx:pf}</div>`}
+
+/* ---------- lists, settings, nav ---------- */
+function it(k,x){const[t,s,a,d,ex,pend]=M[k].i(x);
+ return `<div class="it"><span class="ib ${['dn','up','nt'][d]}">${svg(d==1?'up':d==0?'dn':'bld')}</span><div><div class="t">${e(t)}</div><small>${e(s)}</small>${ex?`<small class="neg">${e(ex)}</small>`:''}</div><div class="am ${['dn','up',''][d]}">${d==1?'+':d==0?'-':''}${fmt(a)}<div>${pend?`<button class="cb" data-col="${x.id}">Collect balance</button>`:''}<button class="lk" data-edit="${x.id}">Edit</button> &nbsp; <button class="lk" data-del="${x.id}">Delete</button></div></div></div>`}
+function list(k){const m=M[k],rows=[...db[k]].sort((a,b)=>(b.date||b.start||'').localeCompare(a.date||a.start||''));
+ return `<div class="top"><div class="bar"><div><div class="mu">${e(db.co.name)}</div><h2>${m.t}</h2></div><button class="rb v" data-add="${k}" aria-label="${m.add}">+</button></div><div class="pills" style="margin:20px 0 22px">${m.sum().map(s=>`<div class="pill"><div><div class="mu">${s[0]}</div><b class="${s[2]||''}">${s[1]}</b></div></div>`).join('')}</div></div>
+ <div class="wh"><div class="sec">${rows.length} ${rows.length==1?'record':'records'}</div>${rows.map(x=>it(k,x)).join('')||'<p class="emp">Nothing here yet. Tap + to add the first one.</p>'}</div>`}
+function sets(){return `<div class="top"><div class="bar"><div><div class="mu">Estate Ledger</div><h2>Settings</h2></div></div><div style="height:20px"></div></div>
+ <div class="wh"><form id="sf"><h3>Owner</h3><label>Name or company<input name="name" value="${e(db.co.name)}" required></label><label>Currency<input name="cur" value="${e(db.co.cur)}" maxlength="5" required></label><label>Licence or tax number<input name="trn" value="${e(db.co.trn)}"></label><button class="bk">Save changes</button></form>
+ <h3 style="margin-top:28px">Your data</h3><p class="mu" style="margin-bottom:12px">Data is saved in this browser only. Download or copy a backup regularly and restore it on any device.</p>
+ <div class="row" style="justify-content:flex-start"><button class="bk g" data-act="export">Download backup</button><button class="bk g" data-act="copy">Copy backup</button><label class="bk g" style="margin:0;cursor:pointer;color:#111;font-size:14px">Restore from file<input id="imp" type="file" accept=".json" hidden></label></div>
+ <label style="margin-top:14px">Or paste a backup here<textarea id="pt" placeholder="Paste backup text"></textarea></label><div class="row" style="justify-content:flex-start"><button class="bk g" data-act="paste">Restore pasted backup</button><button class="bk g" data-act="reset">Erase all data</button></div><p id="msg" class="mu" style="margin-top:12px"></p></div>`}
+
+let cur='dashboard';
+function render(){
+ const A=(p,l,i)=>`<a tabindex="0" role="button" data-p="${p}" class="${p==cur?'on':''}">${svg(i)}${l}</a>`;
+ $('#nav').innerHTML=A('dashboard','Home','home')+A('rent','Rent','rent')+`<button class="plus" data-q="quick" aria-label="Add new">+</button>`+A('properties','Properties','bld')+`<a tabindex="0" role="button" data-q="menu">${svg('menu')}Menu</a>`;
+ $('#main').innerHTML=cur=='dashboard'?dash():cur=='settings'?sets():list(cur)}
+function quick(){$('#ov').innerHTML=`<div class="ov"><div class="sh"><h3>Add new</h3><div class="g2">${[['rent','Rent'],['expenses','Expense'],['properties','Property'],['leases','Lease'],['loanpay','Loan payment'],['loans','Loan'],['capital','Capital']].map(k=>`<button class="bk g" data-add="${k[0]}">${k[1]}</button>`).join('')}</div><div class="row"><button class="bk g" data-close>Cancel</button></div></div></div>`}
+function menu(){$('#ov').innerHTML=`<div class="ov"><div class="sh"><h3>Menu</h3>${pages.map(p=>`<div class="it"><a data-p="${p[0]}" style="cursor:pointer;flex:1;font-weight:600">${p[1]}</a></div>`).join('')}<div class="row" style="margin-top:14px"><button class="bk g" data-close>Close</button></div></div></div>`}
+
+/* ---------- forms ---------- */
+const OPT=['prop','propg','lease','loan'];
+function opts(t){const pl=db.properties.map(p=>[p.id,p.name+(p.status=='Sold'?' (sold)':'')]);
+ return t=='prop'?pl:t=='propg'?[['','General (not tied to one property)'],...pl]:t=='lease'?db.leases.map(l=>[l.id,pname(l.property)+' — '+l.tenant]):db.loans.map(l=>[l.id,l.lender])}
+function field(key,t,o,val){const r=o?'':' required',vv=e(val??'');
+ if(t=='date')return`<input type="date" name="${key}" value="${vv||today()}"${r}>`;
+ if(t=='month')return`<input type="month" name="${key}" value="${vv||mon()}"${r}>`;
+ if(t=='number')return`<input type="number" name="${key}" step="any" min="0" inputmode="decimal" value="${vv}"${r}>`;
+ if(OPT.includes(t)){const L=opts(t);if(!L.length)return`<span class="neg" style="display:block;margin-top:6px">Add one first (see Menu).</span><input type="hidden" name="${key}" value="">`;return`<select name="${key}"${r}>${L.map(([v,l])=>`<option value="${e(v)}"${v==val?' selected':''}>${e(l)}</option>`).join('')}</select>`}
+ if(Array.isArray(t))return`<select name="${key}">${t.map(x=>`<option${x==val?' selected':''}>${x}</option>`).join('')}</select>`;
+ return`<input name="${key}" value="${vv}"${r}>`}
+function form(k,id){const m=M[k],x=id?db[k].find(r=>r.id==id):null;
+ $('#ov').innerHTML=`<div class="ov"><form class="sh" id="f" data-k="${k}" data-id="${id||''}"><h3>${id?'Edit':m.add}</h3>${m.f.map(([key,l,t,o])=>`<label>${l}${field(key,t,o,x&&x[key])}</label>`).join('')}<p id="err" class="err"></p><div class="row"><button type="button" class="bk g" data-close>Cancel</button><button class="bk">Save</button></div></form></div>`}
+
+/* ---------- backup ---------- */
+function restore(txt){const m=$('#msg');try{const d=JSON.parse(txt);if(!d.co||!d.properties)throw 0;db={...blank(),...d};save();render();const q=$('#msg');if(q)q.textContent='Backup restored.'}catch(_){if(m)m.textContent='That is not a valid Estate Ledger backup.'}}
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-add],[data-del],[data-close],[data-p],[data-act],[data-col],[data-q],[data-tab],[data-edit]');if(!t)return;
+ if(t.dataset.q)return t.dataset.q=='menu'?menu():quick();
+ if(t.dataset.tab){tab=t.dataset.tab;return render()}
+ if(t.dataset.p){cur=t.dataset.p;$('#ov').innerHTML='';render();return scrollTo(0,0)}
+ if('close' in t.dataset)return $('#ov').innerHTML='';
+ if(t.dataset.edit)return form(cur,t.dataset.edit);
+ if(t.dataset.add)return form(t.dataset.add);
+ if(t.dataset.col){const x=db.rent.find(s=>s.id==t.dataset.col);if(x)x.paid=x.due;save();return render()}
+ const a=t.dataset.act;
+ if(a=='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));l.download='estate-backup-'+today()+'.json';l.click();$('#msg').textContent='If no file appeared, use Copy backup instead.';return}
+ if(a=='copy'){const m=$('#msg');try{navigator.clipboard.writeText(JSON.stringify(db)).then(()=>m.textContent='Backup copied. Paste it into a note or message to keep it safe.',()=>m.textContent='Copy was blocked here. Use Download backup.')}catch(_){m.textContent='Copy was blocked here. Use Download backup.'}return}
+ if(a=='paste')return restore($('#pt').value);
+ if(!t.dataset.armed){const o=t.textContent;t.dataset.armed=1;t.textContent='Tap again to confirm';return setTimeout(()=>{t.dataset.armed='';t.textContent=o},2500)}
+ if(t.dataset.del){const id=t.dataset.del,bad=m=>{t.dataset.armed='';t.textContent=m;setTimeout(()=>t.textContent='Delete',2200)};
+  const used={properties:()=>[db.leases,db.rent,db.expenses,db.loans].some(l=>l.some(x=>x.property==id)),leases:()=>db.rent.some(x=>x.lease==id),loans:()=>db.loanpay.some(x=>x.loan==id)};
+  if(used[cur]&&used[cur]())return bad('Has records');
+  db[cur]=db[cur].filter(x=>x.id!=id)}
+ else if(a=='reset')db=blank();
+ save();render()});
+document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.dataset&&(ev.target.dataset.p||ev.target.dataset.q))ev.target.click()});
+document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,fd=new FormData(f);
+ if(f.id=='sf'){db.co={name:fd.get('name'),cur:fd.get('cur'),trn:fd.get('trn')};save();return render()}
+ const k=f.dataset.k,id=f.dataset.id,m=M[k],v={};
+ m.f.forEach(([key,,t])=>{const x=fd.get(key);v[key]=t=='number'&&x!==''&&x!==null?+x:(x||'')});
+ const r=m.mk(v,id);if(typeof r=='string')return $('#err').textContent=r;
+ if(id)db[k]=db[k].map(x=>x.id==id?{id,...r}:x);else db[k].push({id:uid(),...r});save();$('#ov').innerHTML='';render()});
+document.addEventListener('change',ev=>{if(ev.target.id!='imp')return;const fl=ev.target.files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>restore(rd.result);rd.readAsText(fl)});
+render();
+</script>
+</body>
+</html>
