@@ -67,6 +67,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #bkmsg{position:fixed;right:24px;bottom:46px;max-width:440px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:6px;cursor:pointer;z-index:20}
 @media print{#bkmsg{display:none!important}}
 .btn:disabled{opacity:.45;cursor:default}
+.dlg .join{margin:0;padding:11px 18px;background:#f4f3ef;border-top:1px solid #ddd}
 </style>
 </head>
 <body>
@@ -82,6 +83,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div id="bkmsg" data-act="hidemsg" role="status" title="Click to close" hidden></div>
 <script>
 
+const OPEN='9999-12-31';
 const K='estate.v1',$=s=>document.querySelector(s);
 const blank=()=>({v:1,co:{name:'My Properties',cur:'AED',trn:''},properties:[],leases:[],rent:[],expenses:[],loans:[],loanpay:[],capital:[],cheques:[],beds:[],partners:[]});
 let db;try{db=JSON.parse(localStorage.getItem(K))}catch(_){}
@@ -143,14 +145,14 @@ properties:{t:'Properties',add:'New property',
  mk(v){const sold=v.status=='Sold';if(sold&&!(n(v.salePrice)>0))return'Enter the sale price.';if(!(n(v.price)>=0))return'Enter the purchase price.';return{name:v.name,loc:v.loc,type:v.type,date:v.date,price:n(v.price),fees:n(v.fees),value:n(v.value),cash:v.cash,status:v.status,saleDate:sold?v.saleDate:'',salePrice:sold?n(v.salePrice):0,saleCosts:sold?n(v.saleCosts):0}},
  sum:()=>{const c=calc();return[['Portfolio value',fmt(c.val)],['Equity after loans',fmt(c.val-c.loans),'pos']]}},
 leases:{t:'Leases',add:'New lease',
- f:[['property','Property','prop'],['tenant','Tenant name','text'],['start','Lease start','date'],['end','Lease end','date'],['rent','Rent per payment','number'],['freq','Payment frequency',['Monthly','Quarterly','Half-yearly','Yearly']],['deposit','Security deposit received','number','o'],['depst','Deposit status',['Held','Returned']]],
+ f:[['property','Property','prop'],['tenant','Tenant name','text'],['start','Lease start','date'],['end','End date (leave blank if not known)','date','o'],['rent','Rent per payment','number'],['freq','Payment frequency',['Monthly','Quarterly','Half-yearly','Yearly']],['deposit','Security deposit received','number','o'],['depst','Deposit status',['Held','Returned']]],
  i:x=>{const a=isActive(x),d=daysTo(x.end);return[x.tenant,pname(x.property)+' · '+x.start+' to '+x.end+' · '+x.freq,x.rent,1,a?(d<=60?'Ends in '+d+' days':''):(x.end<today()?'Expired':'Starts later')]},
- mk(v){if(!pr(v.property))return'Add a property first.';if(v.end<v.start)return'The end date is before the start date.';if(!(n(v.rent)>0))return'Enter the rent amount.';return{property:v.property,tenant:v.tenant,start:v.start,end:v.end,rent:n(v.rent),freq:v.freq,deposit:n(v.deposit),depst:v.depst,phone:v.phone,depDate:v.depDate,depMethod:v.depMethod,depRef:v.depRef,depNote:v.depNote}},
+ mk(v){if(!pr(v.property))return'Add a property first.';v.end=v.end||OPEN;if(v.end<v.start)return'The end date is before the start date.';if(!(n(v.rent)>0))return'Enter the rent amount.';return{property:v.property,tenant:v.tenant,start:v.start,end:v.end,rent:n(v.rent),freq:v.freq,deposit:n(v.deposit),depst:v.depst,phone:v.phone,depDate:v.depDate,depMethod:v.depMethod,depRef:v.depRef,depNote:v.depNote,billing:v.billing}},
  sum:()=>{const A=db.leases.filter(isActive);return[['Active leases',A.length],['Contracted rent a year',fmt(sum(A,annual)),'pos'],['Deposits held',fmt(calc().dep)]]}},
 rent:{t:'Rent',add:'New rent entry',
  f:[['date','Date received','date'],['lease','Tenant','lease'],['period','Rent period','month'],['method','Method',['Bank','Cash','Cheque','Card','Not recorded']],['due','Amount due (blank = lease rent)','number','o'],['paid','Received now (blank = in full)','number','o']],
  i:x=>[x.tenant,pname(x.property)+' · '+x.period+' · '+x.method+' · '+x.date,x.due,1,x.due-x.paid>0.005?'Balance '+fmt(x.due-x.paid):'',x.due-x.paid>0.005],
- mk(v){const l=db.leases.find(x=>x.id==v.lease);if(!l)return'Add a tenant first (Tenants and deposits).';const due=v.due===''?n(l.rent):n(v.due),paid=v.paid===''?due:n(v.paid);if(!(due>0))return'The amount due must be more than zero.';if(paid>due+1e-9)return'Received is more than the amount due.';return{date:v.date,lease:l.id,property:l.property,tenant:l.tenant,period:v.period,method:v.method,due,paid}},
+ mk(v){const l=db.leases.find(x=>x.id==v.lease);if(!l)return'Add a tenant first (Tenants and deposits).';const due=v.due===''?billAmount(l,v.period):n(v.due),paid=v.paid===''?due:n(v.paid);if(!(due>0))return'The amount due must be more than zero.';if(paid>due+1e-9)return'Received is more than the amount due.';return{date:v.date,lease:l.id,property:l.property,tenant:l.tenant,period:v.period,method:v.method,due,paid}},
  sum:()=>{const c=calc();return[['Rent received',fmt(c.rent),'pos'],['This month',fmt(sum(db.rent.filter(x=>x.date.startsWith(mon())),x=>x.paid))],['Rent outstanding',fmt(c.od),'neg']]}},
 expenses:{t:'Expenses',add:'New expense',
  f:[['date','Date','date'],['property','Property','propg'],['kind','Treatment (an improvement adds to the property cost)',['Operating expense','Improvement']],['category','Category',CATS],['note','Description','text','o'],['amount','Amount','number']],
@@ -350,15 +352,17 @@ function render(){
 const OPT=['prop','propg','lease','leaseo','loan'];
 function opts(t){const pl=db.properties.map(p=>[p.id,p.name+(p.status=='Sold'?' (sold)':'')]);
  return t=='prop'?pl:t=='propg'?[['','General (not tied to one property)'],...pl]:t=='lease'?db.leases.map(l=>[l.id,pname(l.property)+' — '+l.tenant]):t=='leaseo'?[['','Vacant'],...db.leases.filter(isActive).map(l=>[l.id,pname(l.property)+' — '+l.tenant])]:db.loans.map(l=>[l.id,l.lender])}
-function field(key,t,o,val){const r=o?'':' required',vv=e(val??'');
+function field(key,t,o,val){const r=o?'':' required',vv=e(val===OPEN?'':val??'');
+ if(t=='bedo')return`<select name="${key}"></select>`;
  if(t=='date')return`<input type="date" name="${key}" value="${vv||(o?'':today())}"${r}>`;
  if(t=='month')return`<input type="month" name="${key}" value="${vv||mon()}"${r}>`;
  if(t=='number')return`<input type="number" name="${key}" step="any" min="0" value="${vv}"${r}>`;
  if(OPT.includes(t)){const L=opts(t);if(!L.length)return`<span class="neg">Add one first.</span><input type="hidden" name="${key}" value="">`;return`<select name="${key}"${t=='propg'?'':r}>${L.map(([v,l])=>`<option value="${e(v)}"${v==val?' selected':''}>${e(l)}</option>`).join('')}</select>`}
  if(Array.isArray(t))return`<select name="${key}">${(val&&!t.includes(val)?[...t,val]:t).map(x=>`<option${x==val?' selected':''}>${e(x)}</option>`).join('')}</select>`;
  return`<input name="${key}" value="${vv}"${r}>`}
-function form(k,id){const m=M[k],x=id?db[k].find(r=>r.id==id):null;
+function form(k,id){const m=M[k];let x=id?db[k].find(r=>r.id==id):null;if(x&&m.shown)x=m.shown(x);
  $('#ov').innerHTML=`<div class="ov"><form class="dlg" id="f" data-k="${k}" data-id="${e(id||'')}" role="dialog" aria-modal="true"><div class="tb"><span>${id?'Edit – '+m.t:m.add}</span><button type="button" data-close aria-label="Close">✕</button></div><div class="in">${m.f.filter(f=>!(id&&(f[0]=='count'||f[0]=='every'||f[0]=='rooms'))).map(([key,l,t,o])=>`<label>${l}${field(key,t,o,x&&x[key])}</label>`).join('')}</div><div class="ft"><span id="err" class="neg"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn k">Save</button></div></form></div>`;
+ if(m.opened)m.opened(id);
  const first=$('#f .in input:not([type=hidden]),#f .in select');if(first)first.focus()}
 
 /* ---------- backup ---------- */
@@ -397,7 +401,8 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,fd
  const k=f.dataset.k,id=f.dataset.id,m=M[k],v={};
  m.f.forEach(([key,,t])=>{const x=fd.get(key);v[key]=t=='number'&&x!==''&&x!==null?+x:(x||'')});
  const r=m.mk(v,id);if(typeof r=='string')return $('#err').textContent=r;
- if(id)db[k]=db[k].map(x=>x.id==id?{...x,...r,id}:x);else{const added=[].concat(r).map(a=>({id:uid(),...a}));db[k].push(...added);
+ if(k=='leases'&&!id)joinNote(r);
+ if(id){db[k]=db[k].map(x=>x.id==id?{...x,...r,id}:x);if(m.after)m.after(v,id,r)}else{const added=[].concat(r).map(a=>({id:uid(),...a}));db[k].push(...added);if(m.after)m.after(v,added[0].id,r);
   if(k=='properties')for(let i=1;i<=Math.min(Math.round(n(v.rooms)),50);i++)db.beds.push({id:uid(),property:added[0].id,room:'Room '+i,bed:'Room '+i,rent:0,lease:'',use:'To rent'})}save();$('#ov').innerHTML='';render()});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id=='from'||t.id=='to'){flt[t.id]=t.value;return render()}
@@ -631,13 +636,13 @@ function tenants(){const L=db.leases.filter(l=>inProp(l.property)).sort((a,b)=>(
  +kpis([['Current tenants',L.filter(isActive).length],['Deposits held',num(sum(held,l=>l.deposit))],['Rent outstanding',num(sum(L,owes)),sum(L,owes)>0.005?'neg':''],['Rent a month (current)',num(sum(L.filter(isActive),l=>annual(l)/12))]])
  +'<p class="row noprint" style="margin:14px 0"><button class="btn k" data-add="leases">+ New tenant</button></p>'
  +table([['Tenant'],['Property and room'],['Lease'],['Rent',1],['Deposit',1],['Received',1],['Balance',1],['']],
-  L.map(l=>{const d=daysTo(l.end);return tr([`<b>${e(l.tenant)}</b><div class="mu">${e(l.phone||'')}</div>`,`${e(pname(l.property))}<div class="mu">${e(bedsOf(l)||'No room linked')}</div>`,`${e(l.start)} to ${e(l.end)}<div class="${isActive(l)&&d<=60?'neg':'mu'}">${isActive(l)?(d<=60?'Ends in '+d+' days':'Current'):l.end<today()?'Ended':'Starts later'} · ${e(l.freq)}</div>`,[num(l.rent)],[num(l.deposit)+`<div class="mu">${e(l.depst||'Held')}${l.depDate?' · '+e(l.depDate):''}</div>`],[num(sum(rentOf(l),x=>x.paid)),'pos'],[dash0(owes(l)),'neg'],actions('leases',l,`<button class="btn s" data-tenant="${e(l.id)}">Open</button>`)])}),
+  L.map(l=>{const d=daysTo(l.end);return tr([`<b>${e(l.tenant)}</b><div class="mu">${e(l.phone||'')}</div>`,`${e(pname(l.property))}<div class="mu">${e(bedsOf(l)||'No room linked')}</div>`,`${l.end==OPEN?'From '+e(l.start):e(l.start)+' to '+e(l.end)}<div class="${isActive(l)&&d<=60?'neg':'mu'}">${isActive(l)?(d<=60?'Ends in '+d+' days':'Current'):l.end<today()?'Ended':'Starts later'} · ${e(l.freq)}</div>`,[num(l.rent)+(n(l.discount)?`<div class="mu">${num(r2d(n(l.rent)+n(l.discount)))} less ${num(l.discount)}</div>`:'')+(firstMonth(l)&&l.start.slice(0,7)>=mon()?`<div class="mu">First month ${num(firstMonth(l).amount)} (${firstMonth(l).days} days)</div>`:'')],[num(l.deposit)+`<div class="mu">${e(l.depst||'Held')}${l.depDate?' · '+e(l.depDate):''}</div>`],[num(sum(rentOf(l),x=>x.paid)),'pos'],[dash0(owes(l)),'neg'],actions('leases',l,`<button class="btn s" data-tenant="${e(l.id)}">Open</button>${l.end>=today()?`<button class="btn s" data-move="${e(l.id)}">Move out</button>`:''}`)])}),
   tr(['Total','','',[''],[num(sum(held,l=>l.deposit))+' held'],[num(sum(L.flatMap(rentOf),x=>x.paid))],[num(sum(L,owes))],''],'tot'),'No tenants yet. Add one, or load them all from Import from Excel.')}
 function tenant(){const l=db.leases.find(x=>x.id==curT);if(!l)return tenants();const R=rentOf(l).sort((a,b)=>b.period.localeCompare(a.period));
  return head(e(l.tenant),e(pname(l.property))+(bedsOf(l)?' &nbsp;|&nbsp; '+e(bedsOf(l)):'')+(l.phone?' &nbsp;|&nbsp; '+e(l.phone):'')+' &nbsp;|&nbsp; Statement '+today())
- +`<p class="row noprint" style="margin-bottom:14px"><button class="btn" data-p="tenants">← All tenants</button><button class="btn" data-edit="${e(l.id)}" data-k="leases">Edit tenant</button><button class="btn" data-del="${e(l.id)}" data-k="leases">Delete</button>${n(l.deposit)>0?`<button class="btn" data-doc="deposit" data-id="${e(l.id)}">Deposit receipt</button>`:''}<button class="btn k" data-add="rent">+ Rent entry</button></p>`
+ +`<p class="row noprint" style="margin-bottom:14px"><button class="btn" data-p="tenants">← All tenants</button><button class="btn" data-edit="${e(l.id)}" data-k="leases">Edit tenant</button><button class="btn" data-move="${e(l.id)}">Move out</button><button class="btn" data-del="${e(l.id)}" data-k="leases">Delete</button>${n(l.deposit)>0?`<button class="btn" data-doc="deposit" data-id="${e(l.id)}">Deposit receipt</button>`:''}<button class="btn k" data-add="rent">+ Rent entry</button></p>`
  +kpis([['Rent per payment',num(l.rent)],['Deposit',num(l.deposit)],['Total received',num(sum(R,x=>x.paid)),'pos'],['Balance due',num(owes(l)),owes(l)>0.005?'neg':'']])
- +'<h2>Lease and deposit</h2>'+table([['Detail'],['Value']],[['Lease',l.start+' to '+l.end+', '+l.freq],['Deposit status',l.depst||'Held'],['Deposit received on',l.depDate||'-'],['Deposit paid by',l.depMethod||'-'],['Deposit returned on',l.depRef||'-'],['Note',l.depNote||'-']].map(a=>tr([a[0],e(a[1])])))
+ +'<h2>Lease and deposit</h2>'+table([['Detail'],['Value']],[['Lease',(l.end==OPEN?'From '+l.start+', no end date':l.start+' to '+l.end)+', '+l.freq],...(n(l.discount)?[['Discount a month',num(l.discount)+' off '+num(r2d(n(l.rent)+n(l.discount)))]]:[]),...(firstMonth(l)?[['First month',num(firstMonth(l).amount)+' for '+firstMonth(l).days+' days of '+ml(firstMonth(l).m)]]:[]),['Deposit status',l.depst||'Held'],['Deposit received on',l.depDate||'-'],['Deposit paid by',l.depMethod||'-'],['Deposit returned on',l.depRef||'-'],['Note',l.depNote||'-']].map(a=>tr([a[0],e(a[1])])))
  +'<h2>Rent history</h2>'+table([['Month'],['Date'],['Invoice'],['Receipt'],['Due',1],['Received',1],['Balance',1],['']],R.map(x=>tr([ml(x.period),e(x.date),e(x.inv||'-'),e(x.rcpt||'-'),[num(x.due)],[num(x.paid),'pos'],[dash0(x.due-x.paid),'neg'],actions('rent',x,REG.rent.x(x))])),tr(['Total','','','',[num(sum(R,x=>x.due))],[num(sum(R,x=>x.paid))],[num(owes(l))],''],'tot'),'No rent entries yet.')}
 
 /* ---------- printable documents ---------- */
@@ -648,7 +653,7 @@ function paper(kind,x){
  const date=x[(kind=='deposit'?'depNo':kind=='receipt'?'rcpt':'inv')+'Date']||today();
  const v=kind!='deposit'&&x.vat=='Includes VAT',rate=n(db.co.vatRate??5),amt=kind=='deposit'?n(x.deposit):kind=='receipt'?n(x.paid):n(x.due),tax=v?amt*rate/(100+rate):0,bal=kind=='deposit'?0:n(x.due)-n(x.paid);
  const title=kind=='deposit'?'Deposit receipt':kind=='receipt'?'Rent receipt':v?'Tax invoice':'Invoice';
- const what=kind=='deposit'?'Security deposit (refundable)':'Rent for '+ml(x.period),room=lease.id?bedsOf(lease):'';
+ const what=kind=='deposit'?'Security deposit (refundable)':'Rent for '+ml(x.period)+(x.days&&x.days<30?' ('+x.days+' days)':''),room=lease.id?bedsOf(lease):'';
  const line=(l,val,c)=>tr([l,[val]],c);
  const foot=kind=='deposit'?`Received on ${e(x.depDate||x.start)}${x.depMethod&&x.depMethod!='Not recorded'?' by '+e(x.depMethod.toLowerCase()):''}.`:kind=='receipt'?`Payment method: ${e(x.method)} &nbsp; Date received: ${e(x.date)}${bal>0.005?` &nbsp; <b class="neg">Balance still due: ${num(bal)}</b>`:''}`:bal>0.005?`Received so far: ${num(x.paid)} &nbsp; <b>Balance due: ${num(bal)}</b>`:'Paid in full.';
  return{title,html:`<div class="paper"><div class="dh"><div><h1>${title}</h1><div class="mu">${e(no)} &nbsp;|&nbsp; ${e(date)}</div></div><div style="text-align:right"><b>${e(db.co.name)}</b>${db.co.trn?`<div class="mu">${v?'TRN':'Licence / tax no.'} ${e(db.co.trn)}</div>`:''}</div></div>
@@ -663,7 +668,7 @@ function toInvoice(m){return db.leases.filter(l=>{if(!inProp(l.property)||l.star
  const gap=(+m.slice(0,4)-+l.start.slice(0,4))*12+(+m.slice(5)-+l.start.slice(5,7));if(gap%(12/(PER[l.freq]||12)))return false;
  return!db.rent.some(x=>x.period==m&&(x.lease==l.id||(x.property==l.property&&x.tenant==l.tenant)))})}
 const monthRent=m=>db.rent.filter(x=>x.period==m&&inProp(x.property)).sort((a,b)=>pname(a.property).localeCompare(pname(b.property))||a.tenant.localeCompare(b.tenant));
-function makeInvoices(m){toInvoice(m).forEach(l=>{const x={id:uid(),date:today(),lease:l.id,property:l.property,tenant:l.tenant,period:m,method:'Not recorded',due:n(l.rent),paid:0,vat:'No VAT / exempt'};db.rent.push(x);issue(x,'inv','nextInv','INV')});save()}
+function makeInvoices(m){toInvoice(m).forEach(l=>{const x={id:uid(),date:today(),lease:l.id,property:l.property,tenant:l.tenant,period:m,method:'Not recorded',due:billAmount(l,m),paid:0,...(byDay(l)&&stay(l,m)&&!stay(l,m).whole?{days:stay(l,m).days}:{}),vat:'No VAT / exempt'};db.rent.push(x);issue(x,'inv','nextInv','INV')});save()}
 function invoices(){const todo=toInvoice(invMonth),R=monthRent(invMonth);
  return head('Invoices',(flt.prop=='*'?'All properties':e(pname(flt.prop)))+' &nbsp;|&nbsp; '+ml(invMonth))
  +`<div class="row noprint" style="margin-bottom:14px;align-items:center"><label>Month <input type="month" id="invm" value="${invMonth}"></label><button class="btn k" data-act="mkinv"${todo.length?'':' disabled'}>Create ${todo.length} new invoice${todo.length==1?'':'s'}</button><button class="btn" data-act="allinv"${R.length?'':' disabled'}>Print all ${R.length} for this month</button></div>`
@@ -679,7 +684,7 @@ function planTenants(){const low=s=>String(s).trim().toLowerCase(),flat=s=>low(s
  rows_.forEach(r=>{const pv=get(r,'property'),p=pv?db.properties.find(p=>flat(p.name)==flat(pv)):pr(IMP.fixed);if(!p)return no(pv?'property "'+pv+'" not found':'no flat given');
   const room=get(r,'room'),bed=get(r,'bed'),name=get(r,'tenant');let l=null,added=false;
   if(name){l=[...db.leases,...leases].find(x=>x.property==p.id&&low(x.tenant)==low(name));
-   if(!l){const start=toDate(get(r,'start')),end=toDate(get(r,'end')),rent=toNum(get(r,'rent'));
+   if(!l){const start=toDate(get(r,'start')),end=get(r,'end')?toDate(get(r,'end')):OPEN,rent=toNum(get(r,'rent'));
     if(!start||!end||end<start)no(name+': check start and end dates');else if(!(rent>0))no(name+': no rent');
     else{l={id:uid(),property:p.id,tenant:name,phone:get(r,'phone'),start,end,rent,freq:'Monthly',deposit:toNum(get(r,'deposit'))||0,depst:'Held',depDate:toDate(get(r,'depDate'))};leases.push(l);added=true}}}
   let b=null,newBed=false,link=false;
@@ -711,8 +716,8 @@ function sheetData(){const keep={...flt};Object.assign(flt,{from:'',to:'',prop:'
  try{const D=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?{d:v}:(v||''),r2=v=>Math.round(n(v)*100)/100,P=profit();let bal=0;
  return[
   ['Summary',['Property','Rent received','Expenses','Net profit'],[...P.flats.map(f=>[f.name,r2(f.inc),r2(f.exp),r2(f.net)]),['All',r2(P.inc),r2(P.exp),r2(P.net)]]],
-  ['Tenants and deposits',['Tenant','Property','Room or bed','Phone','Start','End','Rent','Frequency','Deposit','Deposit status','Deposit received on','Paid by','Returned on','Note','Rent received','Balance due'],
-   db.leases.map(l=>[l.tenant,pname(l.property),bedsOf(l),l.phone||'',D(l.start),D(l.end),n(l.rent),l.freq,n(l.deposit),l.depst||'Held',D(l.depDate),l.depMethod||'',D(l.depRef),l.depNote||'',r2(sum(rentOf(l),x=>x.paid)),r2(owes(l))])],
+  ['Tenants and deposits',['Tenant','Property','Room or bed','Phone','Start','End','Rent','Discount','Frequency','Deposit','Deposit status','Deposit received on','Paid by','Returned on','Note','Rent received','Balance due'],
+   db.leases.map(l=>[l.tenant,pname(l.property),bedsOf(l),l.phone||'',D(l.start),l.end==OPEN?'':D(l.end),n(l.rent),n(l.discount),l.freq,n(l.deposit),l.depst||'Held',D(l.depDate),l.depMethod||'',D(l.depRef),l.depNote||'',r2(sum(rentOf(l),x=>x.paid)),r2(owes(l))])],
   ['Rent',['Date','Tenant','Property','Month','Method','Due','Received','Balance','Invoice','Receipt'],db.rent.map(x=>[D(x.date),x.tenant,pname(x.property),x.period,x.method,n(x.due),n(x.paid),r2(x.due-x.paid),x.inv||'',x.rcpt||''])],
   ['Expenses',['Date','Property','Treatment','Category','Description','Amount'],db.expenses.map(x=>[D(x.date),pname(x.property),x.kind,x.category,x.note||'',n(x.amount)])],
   ['Landlord cheques',['Due date','Property','Payee','Cheque number','Amount','State'],db.cheques.map(c=>[D(c.due),pname(c.property),c.payee,c.number||'',n(c.amount),chqState(c)])],
@@ -766,6 +771,115 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act]');i
  if(a=='folder')return chooseFolder().then(h=>{backupNote='Backup folder set to "'+h.name+'".';render()},x=>{if(!x||x.name!='AbortError'){backupNote='That folder could not be used. Try a new folder inside Documents.';render()}});
  if(a=='hidemsg'){backupNote='';render()}});
 if(canPick())store('readonly').then(s=>req(s.get('dir'))).then(h=>{if(h){folder=h;render()}}).catch(()=>{});
+/* ================= rent by the day and move-out ================= */
+M.leases.f.splice(M.leases.f.findIndex(f=>f[0]=='rent')+1,0,['billing','Part month',['By day','Full month'],'o']);
+const dim=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),r2d=v=>Math.round(v*100)/100;
+const basisFor=m=>db.co.dayBasis=='actual'?dim(m):30;
+/* days charged for month m when the stay is start..end; a whole month is always the full rent */
+function stay(l,m,end){end=end||l.end;if(!l.start||l.start.slice(0,7)>m||end.slice(0,7)<m||end<l.start)return null;
+ const basis=basisFor(m),from=l.start.slice(0,7)==m?+l.start.slice(8):1,last=end.slice(0,7)==m?+end.slice(8):dim(m),whole=from==1&&last==dim(m);
+ const to=last==dim(m)?basis:Math.min(last,basis),days=whole?basis:Math.max(1,Math.min(basis,from==1?to:to-from));
+ return{from,to:last,days,whole,amount:whole?n(l.rent):r2d(days*n(l.rent)/basis)}}
+const byDay=l=>l.billing!='Full month'&&(l.freq||'Monthly')=='Monthly';
+function billAmount(l,m,end){const s=byDay(l)&&m?stay(l,m,end):null;return s?s.amount:n(l.rent)}
+
+/* what a tenant owes if they leave on a given day */
+function settlement(l,date){const m=date.slice(0,7),R=rentOf(l),s=stay(l,m,date);
+ const earlier=sum(R.filter(x=>x.period<m),x=>x.due-x.paid),here=R.filter(x=>x.period==m),later=R.filter(x=>x.period>m);
+ const charge=byDay(l)?s.amount:n(l.rent),paidHere=sum(here,x=>x.paid),paidLater=sum(later,x=>x.paid);
+ const net=r2d(earlier+charge-paidHere-paidLater),deposit=l.depst=='Returned'?0:n(l.deposit);
+ const missing=[];let[y,mo]=l.start.slice(0,7).split('-').map(Number);for(let i=0;i<120;i++){const k=y+'-'+String(mo).padStart(2,'0');if(k>=m)break;if(!R.some(x=>x.period==k))missing.push(k);if(++mo>12){mo=1;y++}}
+ return{m,s,charge,earlier,paidHere,paidLater,net,deposit,missing}}
+
+function moveOut(date,deposit){const l=db.leases.find(x=>x.id==moveId);if(!l)return;const t=settlement(l,date),m=t.m;
+ /* future months not yet paid are cancelled */
+ db.rent=db.rent.filter(x=>!(x.lease==l.id&&x.period>m&&!(n(x.paid)>0)));
+ const here=db.rent.filter(x=>x.lease==l.id&&x.period==m);let left=t.charge;
+ here.forEach((x,i)=>{const share=i==here.length-1?left:Math.min(left,n(x.due));x.due=r2d(Math.max(share,n(x.paid)));x.days=t.s.days;left=r2d(Math.max(left-x.due,0))});
+ if(!here.length&&t.charge>0){const x={id:uid(),date,lease:l.id,property:l.property,tenant:l.tenant,period:m,method:'Not recorded',due:t.charge,paid:0,days:t.s.days};db.rent.push(x);issue(x,'inv','nextInv','INV')}
+ l.end=date;
+ if(deposit=='use'&&t.deposit>0){let pot=Math.min(t.deposit,Math.max(t.net,0));const used=pot;
+  db.rent.filter(x=>x.lease==l.id&&x.due-x.paid>0.005).sort((a,b)=>a.period.localeCompare(b.period)).forEach(x=>{const a=r2d(Math.min(pot,x.due-x.paid));if(a>0){if(!(n(x.paid)>0))x.date=date;x.paid=r2d(n(x.paid)+a);pot=r2d(pot-a)}});
+  l.depst='Returned';l.depRef=date;l.depNote=[l.depNote,`Move-out: ${num(used)} used for rent, ${num(t.deposit-used)} returned`].filter(Boolean).join('. ')}
+ save()}
+
+let moveId='';
+function moveBody(){const l=db.leases.find(x=>x.id==moveId),date=$('#mo-date').value,out=$('#mo-out'),go=$('#mo-go');
+ if(!date||date<l.start){out.innerHTML=`<p class="neg">Pick a date on or after ${e(l.start)}.</p>`;go.disabled=true;return}go.disabled=false;
+ const t=settlement(l,date),use=$('#mo-dep').value=='use',basis=basisFor(t.m),L=(a,v,c)=>tr([a,[v]],c),net=t.net;
+ const result=net>0.005?`Tenant owes you ${num(net)}`:net<-0.005?`Tenant has paid ${num(-net)} more than the days stayed`:'Rent is settled';
+ const dep=!t.deposit?'':net>0.005?(t.deposit>=net?`From the ${num(t.deposit)} deposit: keep ${num(net)} and return ${num(t.deposit-net)}.`:`The ${num(t.deposit)} deposit does not cover it. Tenant still pays ${num(net-t.deposit)}.`):`Deposit to return: ${num(t.deposit)}.`;
+ out.innerHTML=table([['Calculation'],['Amount ('+db.co.cur+')',1]],[
+  L(!byDay(l)?`${ml(t.m)}: full payment (this tenant is not charged by day)`:t.s.whole?`${ml(t.m)}: full month`:`${ml(t.m)}: ${t.s.days} days (${t.s.from>1?'joined '+t.s.from+', ':''}up to ${t.s.to}) × ${num(n(l.rent)/basis)} a day`,num(t.charge)),
+  L('Unpaid from earlier months',num(t.earlier)),L('Already paid for '+ml(t.m),num(-t.paidHere)),...(t.paidLater?[L('Paid in advance for later months',num(-t.paidLater))]:[])],L(result,num(Math.abs(net)),'tot'))
+  +(dep?`<p style="margin-top:10px"><b>${dep}</b></p>`:'')
+  +(net<-0.005?'<p class="note">Whether to give the extra back is your decision. If you do, add it under Expenses as "Rent refund".</p>':'')
+  +(t.missing.length?`<p class="note neg">${t.missing.length} earlier month(s) have no invoice or rent entry (${t.missing.slice(-6).map(ml).join(', ')}) and are not counted.</p>`:'')
+  +(use&&t.deposit?'<p class="note">Saving records the deposit amount used as rent received and marks the deposit returned. Hand back the rest to the tenant.</p>':'')}
+function openMove(id){const l=db.leases.find(x=>x.id==id);if(!l)return;moveId=id;const d=today()<l.start?l.start:today();
+ $('#ov').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><div class="tb"><span>Move out – ${e(l.tenant)}</span><button data-close aria-label="Close">✕</button></div>
+ <div class="in"><label>Last day of stay<input type="date" id="mo-date" value="${d}"></label><label>Daily rate<select id="mo-basis"><option value="30">Monthly rent ÷ 30</option><option value="actual"${db.co.dayBasis=='actual'?' selected':''}>Monthly rent ÷ days in that month</option></select></label>
+ <label>Monthly rent<input value="${num(l.rent)}" disabled></label><label>Deposit<select id="mo-dep"><option value="keep">Keep as held, settle later</option><option value="use">Take unpaid rent from it, return the rest</option></select></label><div id="mo-out" style="grid-column:1/-1"></div></div>
+ <div class="ft"><button class="btn" data-close>Close without saving</button><button class="btn k" id="mo-go" data-act="moveout">Save move-out</button></div></div></div>`;moveBody()}
+document.addEventListener('input',ev=>{if(ev.target.id=='mo-date')moveBody()});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id=='mo-basis'){db.co.dayBasis=t.value;save();moveBody()}else if(t.id=='mo-dep'||t.id=='mo-date')moveBody()});
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-move],[data-act="moveout"]');if(!t)return;
+ if(t.dataset.move)return openMove(t.dataset.move);
+ moveOut($('#mo-date').value,$('#mo-dep').value);$('#ov').innerHTML='';render()});
+/* ================= bed prices, discounts, first-month amount ================= */
+M.leases.f.splice(M.leases.f.findIndex(f=>f[0]=='tenant')+1,0,['bed','Room or bed','bedo','o']);
+M.leases.f.splice(M.leases.f.findIndex(f=>f[0]=='rent'),1,['rent','Rent a month (before discount)','number'],['discount','Discount a month (if any)','number','o']);
+const leaseMk=M.leases.mk;
+M.leases.mk=(v,id)=>{const full=n(v.rent),d=n(v.discount);if(d>full)return'The discount is more than the rent.';
+ const r=leaseMk({...v,rent:r2d(full-d)},id);return typeof r=='string'?r:{...r,discount:d}};
+M.leases.shown=x=>({...x,rent:r2d(n(x.rent)+n(x.discount)),discount:x.discount||''});
+function firstMonth(l){const m=(l.start||'').slice(0,7),s=m&&byDay(l)&&stay(l,m);return s&&!s.whole?{m,days:s.days,amount:s.amount}:null}
+function joinNote(l){const t=firstMonth(l);if(t)backupNote=`${l.tenant}: first month (${ml(t.m)}) is ${num(t.amount)} for ${t.days} days, then ${num(l.rent)} a month.`}
+
+const bedName=b=>b.room+(b.bed&&b.bed!=b.room?' · '+b.bed:'');
+function bedChoices(){const f=$('#f'),sel=f.elements.bed,id=f.dataset.id,pid=f.elements.property.value;
+ if(sel.dataset.was===undefined)sel.dataset.was=(db.beds.find(b=>id&&b.lease==id&&b.property==pid)||{}).id||'';
+ const now=sel.options.length?sel.value:sel.dataset.was;
+ const free=db.beds.filter(b=>{if(b.property!=pid||b.use=='Own use')return false;const o=db.leases.find(l=>l.id==b.lease);return!o||o.id==id||o.end<=today()})
+  .sort((a,b)=>bedName(a).localeCompare(bedName(b),'en',{numeric:true}));
+ sel.innerHTML=[['',free.length?'Not set':'No empty bed or room set up'],...free.map(b=>[b.id,bedName(b)+(n(b.rent)?' — '+num(b.rent):'')])].map(([v,t])=>`<option value="${e(v)}"${v==now?' selected':''}>${e(t)}</option>`).join('')}
+function joinCalc(){const f=$('#f'),x=f.elements,box=$('#join'),full=n(x.rent.value),d=n(x.discount.value),rent=r2d(full-d),start=x.start.value,end=x.end.value||OPEN,cur=db.co.cur;
+ const l={start,end,rent,freq:x.freq.value,billing:x.billing.value},m=start.slice(0,7),s=start&&end>=start&&stay(l,m);
+ if(d>full&&full>0){box.innerHTML='<span class="neg">The discount is more than the rent.</span>';return}
+ if(!s||!(rent>0)){box.textContent='Choose the joining date and rent to see the amount to collect.';return}
+ const less=d>0?` (${num(full)} less ${num(d)} discount)`:'',t=firstMonth(l);
+ box.innerHTML=t?`<b>Collect ${e(cur)} ${num(t.amount)}</b> for ${t.days} days of ${ml(m)}: ${num(rent)} ÷ ${basisFor(m)} × ${t.days}${end.slice(0,7)==m?'':`. After that ${e(cur)} ${num(rent)} a month${less}`}.`
+  :`<b>Collect ${e(cur)} ${num(rent)}</b> ${l.freq=='Monthly'?'a month':'each payment'}${less}.`}
+M.leases.opened=()=>{$('#f .ft').insertAdjacentHTML('beforebegin','<p id="join" class="join"></p>');bedChoices();joinCalc()};
+/* link the chosen bed to the tenant */
+M.leases.after=(v,id,r)=>{const was=$('#f [name=bed]').dataset.was;
+ db.beds.forEach(b=>{if(b.lease==id&&(b.property!=r.property||(b.id==was&&v.bed!=was)))b.lease=''});
+ const b=db.beds.find(b=>b.id==v.bed);if(b&&v.bed!=was)b.lease=id};
+const leaseForm=t=>t.form&&t.form.id=='f'&&t.form.dataset.k=='leases';
+document.addEventListener('input',ev=>{if(leaseForm(ev.target))joinCalc()});
+document.addEventListener('change',ev=>{const t=ev.target;if(!leaseForm(t))return;
+ if(t.name=='property')bedChoices();
+ if(t.name=='bed'){const b=db.beds.find(b=>b.id==t.value);if(b&&n(b.rent))t.form.elements.rent.value=b.rent}
+ joinCalc()});
+
+/* upper and lower beds, each with its own price */
+function openBunk(){if(!db.properties.length){form('properties');return}
+ const first=flt.prop!='*'?flt.prop:db.properties[0].id,inp=(i,l,v,t='number')=>`<label>${l}<input id="bk-${i}" type="${t}" min="0" step="any" value="${v}"></label>`;
+ $('#ov').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true"><div class="tb"><span>Upper and lower beds</span><button data-close aria-label="Close">✕</button></div>
+ <div class="in"><label>Property<select id="bk-property">${db.properties.map(p=>`<option value="${e(p.id)}"${p.id==first?' selected':''}>${e(p.name)}</option>`).join('')}</select></label>${inp('room','Room name','Bedspace','text')}
+ ${inp('un','Number of upper beds',5)}${inp('ur','Upper bed rent a month','')}${inp('ln','Number of lower beds',5)}${inp('lr','Lower bed rent a month','')}
+ <p class="note" style="grid-column:1/-1">Beds that already have these names keep their tenant and get the new price.</p></div>
+ <div class="ft"><span id="err" class="neg"></span><button class="btn" data-close>Cancel</button><button class="btn k" data-act="bunksave">Save beds</button></div></div></div>`}
+function saveBunk(){const g=i=>$('#bk-'+i).value.trim(),property=g('property'),room=g('room'),sets=[['Upper',Math.round(n(g('un'))),n(g('ur'))],['Lower',Math.round(n(g('ln'))),n(g('lr'))]];
+ const bad=!room?'Enter the room name.':sets.some(([,c])=>c<0||c>50)?'Enter 0 to 50 beds.':!sets.some(([,c])=>c)?'Enter the number of beds.':sets.some(([,c,r])=>c&&!(r>0))?'Enter the rent for the beds.':'';
+ if(bad){$('#err').textContent=bad;return}
+ const same=(a,b)=>a.trim().toLowerCase()==b.trim().toLowerCase(),inRoom=b=>b.property==property&&same(b.room,room);
+ db.beds=db.beds.filter(b=>!(inRoom(b)&&same(b.bed,b.room)&&!db.leases.some(l=>l.id==b.lease)));
+ sets.forEach(([kind,count,rent])=>{for(let i=1;i<=count;i++){const bed=kind+' '+i,old=db.beds.find(b=>inRoom(b)&&same(b.bed,bed));if(old)old.rent=rent;else db.beds.push({id:uid(),property,room,bed,rent,lease:'',use:'To rent'})}});
+ save();$('#ov').innerHTML='';render()}
+const bedPage=EXTRA.beds;
+EXTRA.beds=()=>'<p class="row noprint" style="margin:14px 0"><button class="btn k" data-act="bunk">+ Upper and lower beds</button></p>'+bedPage();
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act="bunk"],[data-act="bunksave"]');if(!t)return;t.dataset.act=='bunk'?openBunk():saveBunk()});
 /* ================= screens kept for a rent-and-sublet business ================= */
 const HIDE=new Set(['leases','coa','journal','trial','vat','balance']),FULL=NAV.map(([g,a])=>[g,[...a]]);
 M.leases.t='Tenant';M.leases.add='New tenant';
