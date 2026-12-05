@@ -60,23 +60,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  th{position:static}tr,svg,.fig{break-inside:avoid}h2,h3{break-after:avoid}
 }
 .beds{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.room{background:var(--soft);padding:10px;min-width:210px;display:grid;gap:5px;align-content:start}
-.bed{display:flex;justify-content:space-between;gap:12px;font:inherit;border:1px dashed var(--r);background:#fff;color:var(--r);padding:5px 8px;border-radius:4px;cursor:pointer}.bed.full{border:1px solid var(--g);color:var(--g)}
+.bed{display:flex;justify-content:space-between;gap:12px;font:inherit;border:1px dashed var(--r);background:#fff;color:var(--r);padding:5px 8px;border-radius:4px;cursor:pointer}.bed.full{border:1px solid var(--g);color:var(--g)}.bed.own{border:1px solid #c6c5bf;color:var(--mu)}
 .map{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.map label{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px;min-width:0}
 .dlg.doc{width:720px}.sheets{overflow:auto}.paper{padding:28px}.paper+.paper{border-top:8px solid var(--soft)}.dh{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid var(--ink);padding-bottom:12px}.paper th{position:static}.sign{margin-top:46px;border-top:1px solid var(--ink);width:220px;padding-top:4px}
 @media print{body.pdoc #win{display:none}body.pdoc #ov{display:block!important}body.pdoc .ov{position:static;display:block;width:100%;background:none}body.pdoc .dlg{width:100%;margin:0;max-height:none;box-shadow:none;overflow:visible;display:block}body.pdoc .sheets{overflow:visible}body.pdoc .paper{padding:0;border:0}body.pdoc .paper+.paper{break-before:page}body.pdoc .noprint{display:none!important}}
+#bkmsg{position:fixed;right:24px;bottom:46px;max-width:440px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:6px;cursor:pointer;z-index:20}
+@media print{#bkmsg{display:none!important}}
 .btn:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
 <div id="win">
 <header class="tb"><span id="wt">Estate Ledger</span></header>
-<div class="bar"><select id="new" aria-label="New entry"><option value="">+ New…</option><option value="rent">Rent</option><option value="expenses">Expense</option><option value="properties">Property</option><option value="leases">Lease</option><option value="loans">Loan</option><option value="loanpay">Loan payment</option><option value="capital">Capital</option><option value="cheques">Landlord cheques</option><option value="beds">Beds and rooms</option><option value="partners">Partner share</option></select>
+<div class="bar"><select id="new" aria-label="New entry"><option value="">+ New…</option><option value="rent">Rent</option><option value="expenses">Expense</option><option value="properties">Property</option><option value="leases">Tenant</option><option value="capital">Capital</option><option value="cheques">Landlord cheques</option><option value="beds">Beds and rooms</option><option value="partners">Partner share</option></select>
 <span class="sp"></span><label>Property <select id="prop"></select></label><label>From <input type="month" id="from"></label><label>To <input type="month" id="to"></label>
-<button class="btn" data-act="clear">All time</button><button class="btn k" data-act="print">Print / Save PDF</button></div>
+<button class="btn" data-act="clear">All time</button><button class="btn" data-act="backup">Back up now</button><button class="btn k" data-act="print">Print / Save PDF</button></div>
 <div class="body"><nav id="nav" aria-label="Sections"></nav><main id="main"></main></div>
 <footer class="status" id="st"></footer>
 </div>
 <div id="ov"></div>
+<div id="bkmsg" data-act="hidemsg" role="status" title="Click to close" hidden></div>
 <script>
 
 const K='estate.v1',$=s=>document.querySelector(s);
@@ -106,7 +109,7 @@ const cost=p=>n(p.price)+n(p.fees)+sum(db.expenses.filter(x=>x.property==p.id&&i
 const lbal=l=>n(l.amount)-sum(db.loanpay.filter(x=>x.loan==l.id),x=>x.principal);
 const isActive=l=>l.start<=today()&&today()<=l.end;
 const actLease=id=>db.leases.find(l=>l.property==id&&isActive(l));
-const occ=p=>p.status=='Sold'?'Sold':actLease(p.id)?'Rented':'Vacant';
+const occ=p=>{if(p.status=='Sold')return'Sold';const U=db.beds.filter(b=>b.property==p.id&&b.use!='Own use'),k=U.filter(bedLease).length;if(!U.length)return actLease(p.id)?'Rented':'Vacant';if(!k)return actLease(p.id)?'Rented, rooms not linked':'Vacant 0 of '+U.length;return(k<U.length?'Partly rented ':'Fully rented ')+k+' of '+U.length};
 const CATS=['Rent to landlord','Utilities','Internet','Cleaning','Gas','Caretaker','Maintenance and repairs','Furnishing','Marketing','Service charge','Insurance','Agent and brokerage','Management fee','Municipality and property tax','Legal and admin','Renovation','Other'];
 
 function pstat(p){const id=p.id,from=addDays(today(),-365),inY=x=>x.date>from;
@@ -135,7 +138,7 @@ function calc(){
 /* ---------- record types ---------- */
 const M={
 properties:{t:'Properties',add:'New property',
- f:[['name','Property name','text'],['loc','Location or address','text','o'],['type','Type',['Apartment','Villa','Townhouse','Office','Shop','Warehouse','Land','Other']],['date','Date bought','date'],['price','Purchase price','number'],['fees','Purchase costs (transfer fee, agent commission)','number','o'],['value','Current market value (blank = use cost)','number','o'],['cash','Paid from this ledger? (choose No if you owned it before using this app)',['Yes','No']],['status','Status',['Owned','Leased from landlord','For sale','Sold']],['saleDate','Sale date (only if sold)','date','o'],['salePrice','Sale price (only if sold)','number','o'],['saleCosts','Selling costs (only if sold)','number','o']],
+ f:[['name','Property name','text'],['loc','Location or address','text','o'],['type','Type',['Apartment','Villa','Townhouse','Office','Shop','Warehouse','Land','Other']],['date','Date bought or lease start','date'],['price','Purchase price (blank if leased from landlord)','number','o'],['fees','Purchase costs (transfer fee, agent commission)','number','o'],['value','Current market value (blank = use cost)','number','o'],['rooms','Rooms to rent out (new property)','number','o'],['cash','Paid from this ledger? (choose No if you owned it before using this app)',['Yes','No']],['status','Status',['Owned','Leased from landlord','For sale','Sold']],['saleDate','Sale date (only if sold)','date','o'],['salePrice','Sale price (only if sold)','number','o'],['saleCosts','Selling costs (only if sold)','number','o']],
  i:x=>{const s=pstat(x);return[x.name,[x.type,occ(x),x.status=='For sale'?'For sale':''].filter(Boolean).join(' · ')+(x.loc?' · '+x.loc:''),x.status=='Sold'?n(x.salePrice):(n(x.value)||cost(x)),2,x.status=='Sold'?'Profit on sale '+fmt(s.sale):s.lb>0?'Loan balance '+fmt(s.lb):'']},
  mk(v){const sold=v.status=='Sold';if(sold&&!(n(v.salePrice)>0))return'Enter the sale price.';if(!(n(v.price)>=0))return'Enter the purchase price.';return{name:v.name,loc:v.loc,type:v.type,date:v.date,price:n(v.price),fees:n(v.fees),value:n(v.value),cash:v.cash,status:v.status,saleDate:sold?v.saleDate:'',salePrice:sold?n(v.salePrice):0,saleCosts:sold?n(v.saleCosts):0}},
  sum:()=>{const c=calc();return[['Portfolio value',fmt(c.val)],['Equity after loans',fmt(c.val-c.loans),'pos']]}},
@@ -145,9 +148,9 @@ leases:{t:'Leases',add:'New lease',
  mk(v){if(!pr(v.property))return'Add a property first.';if(v.end<v.start)return'The end date is before the start date.';if(!(n(v.rent)>0))return'Enter the rent amount.';return{property:v.property,tenant:v.tenant,start:v.start,end:v.end,rent:n(v.rent),freq:v.freq,deposit:n(v.deposit),depst:v.depst,phone:v.phone,depDate:v.depDate,depMethod:v.depMethod,depRef:v.depRef,depNote:v.depNote}},
  sum:()=>{const A=db.leases.filter(isActive);return[['Active leases',A.length],['Contracted rent a year',fmt(sum(A,annual)),'pos'],['Deposits held',fmt(calc().dep)]]}},
 rent:{t:'Rent',add:'New rent entry',
- f:[['date','Date received','date'],['lease','Lease','lease'],['period','Rent period','month'],['method','Method',['Bank','Cash','Cheque','Card','Not recorded']],['due','Amount due (blank = lease rent)','number','o'],['paid','Received now (blank = in full)','number','o']],
+ f:[['date','Date received','date'],['lease','Tenant','lease'],['period','Rent period','month'],['method','Method',['Bank','Cash','Cheque','Card','Not recorded']],['due','Amount due (blank = lease rent)','number','o'],['paid','Received now (blank = in full)','number','o']],
  i:x=>[x.tenant,pname(x.property)+' · '+x.period+' · '+x.method+' · '+x.date,x.due,1,x.due-x.paid>0.005?'Balance '+fmt(x.due-x.paid):'',x.due-x.paid>0.005],
- mk(v){const l=db.leases.find(x=>x.id==v.lease);if(!l)return'Add a lease first (Records, then Leases).';const due=v.due===''?n(l.rent):n(v.due),paid=v.paid===''?due:n(v.paid);if(!(due>0))return'The amount due must be more than zero.';if(paid>due+1e-9)return'Received is more than the amount due.';return{date:v.date,lease:l.id,property:l.property,tenant:l.tenant,period:v.period,method:v.method,due,paid,vat:v.vat}},
+ mk(v){const l=db.leases.find(x=>x.id==v.lease);if(!l)return'Add a tenant first (Tenants and deposits).';const due=v.due===''?n(l.rent):n(v.due),paid=v.paid===''?due:n(v.paid);if(!(due>0))return'The amount due must be more than zero.';if(paid>due+1e-9)return'Received is more than the amount due.';return{date:v.date,lease:l.id,property:l.property,tenant:l.tenant,period:v.period,method:v.method,due,paid}},
  sum:()=>{const c=calc();return[['Rent received',fmt(c.rent),'pos'],['This month',fmt(sum(db.rent.filter(x=>x.date.startsWith(mon())),x=>x.paid))],['Rent outstanding',fmt(c.od),'neg']]}},
 expenses:{t:'Expenses',add:'New expense',
  f:[['date','Date','date'],['property','Property','propg'],['kind','Treatment (an improvement adds to the property cost)',['Operating expense','Improvement']],['category','Category',CATS],['note','Description','text','o'],['amount','Amount','number']],
@@ -244,11 +247,11 @@ function alerts(){const al=[],od=db.rent.filter(x=>x.due-x.paid>0.005);
  db.properties.filter(p=>p.status!='Sold'&&!actLease(p.id)).forEach(p=>al.push(['Vacant: '+p.name,p.status=='For sale'?'For sale, no active lease':'No active lease','']));
  return al.length?'<h2>Needs attention</h2>'+table([['Item'],['Detail'],['Amount',1]],al.map(a=>tr([`<b>${e(a[0])}</b>`,e(a[1]),[a[2],'neg']]))):''}
 function dashboard(){const P=profit(),c=calc();
- return head('Property accounts',periodText())+profitKpis(P)+'<h2>Position today (all properties)</h2>'+kpis([['Cash balance',num(c.cash),sg(c.cash)],['Property value',num(c.val)],['Loans owed',num(c.loans)],['Net worth',num(c.nw),sg(c.nw)],['Rent outstanding',num(c.od),c.od>0.005?'neg':''],['Deposits held',num(c.dep)],['Improvements',num(c.imp)],['Profit on sales',num(c.saleProfit),sg(c.saleProfit)]])
+ return head('Property accounts',periodText())+profitKpis(P)+'<h2>Position today (all properties)</h2>'+kpis([['Cash balance',num(c.cash),sg(c.cash)],...(db.loans.length?[['Loans owed',num(c.loans)]]:[]),['Rent outstanding',num(c.od),c.od>0.005?'neg':''],['Deposits held',num(c.dep)],['Improvements',num(c.imp)],['Profit on sales',num(c.saleProfit),sg(c.saleProfit)]])
  +'<h2>Profit by property</h2>'+flatTable(P)+'<h2>Income, expenses and profit by month</h2>'+monthChart(P)+alerts()}
 function report(){const P=profit(),U=P.E.filter(x=>x.cat=='Utilities');
  return head('Property accounts report',periodText()+' &nbsp;|&nbsp; Prepared '+today())+profitKpis(P)
- +'<h2>Profit by property</h2>'+flatTable(P)+'<p class="note">Months are the months each property has entries. Expenses include loan interest and exclude improvements and tenant deposits.</p>'
+ +'<h2>Profit by property</h2>'+flatTable(P)+'<p class="note">Months are the months each property has entries. Expenses exclude improvements and tenant deposits.</p>'
  +'<h2>Income, expenses and profit by month</h2>'+monthChart(P)+'<div class="fig"><h2>Cumulative profit by property</h2>'+cumChart(P)+'</div>'
  +'<h2>Monthly income and expenses for each property</h2>'+legend([['Rent received',COL[0]],['Expenses',COL[1]]])+P.flats.map(f=>`<h3>${e(f.name)} (net ${num(f.net)})</h3>`+bars(P.ms,[{name:'Rent received',color:COL[0],v:P.ms.map(k=>sum(inMonth(f.a,k),x=>x.inc))},{name:'Expenses',color:COL[1],v:P.ms.map(k=>sum(inMonth(f.a,k),x=>x.exp))}],null,150,f.name+' by month')).join('')
  +'<h2>Where the money goes</h2>'+catTable(P)+'<h3>Expenses by category</h3>'+catBars(P)+'<h3>Expenses by property and category</h3>'+stackBars(P)
@@ -301,8 +304,8 @@ function csv(){const w=window_(),c=v=>{let s=String(v);if(typeof v=='string'&&/^
 /* ---------- record registers ---------- */
 const actions=(k,x,extra)=>`<span class="noprint" style="white-space:nowrap">${extra||''}<button class="btn s" data-edit="${e(x.id)}" data-k="${k}">Edit</button><button class="btn s" data-del="${e(x.id)}" data-k="${k}">Delete</button></span>`;
 const REG={
-properties:{h:[['Property'],['Type'],['Status'],['Value',1],['Loan',1],['Equity',1],['Gross yield',1],['Net yield 12m',1],['Net income',1]],
- r:x=>{const s=pstat(x),o=occ(x);return[`<b>${e(x.name)}</b><div class="mu">${e(x.loc)}</div>`,e(x.type),`<span class="tag">${o}</span> ${x.status!='Owned'&&x.status!='Sold'?e(x.status):''}${x.status=='Sold'?`<div class="mu">Profit on sale ${num(s.sale)}</div>`:''}`,[num(s.val)],[dash0(s.lb)],[num(s.eq),sg(s.eq)],[s.val?pct(s.gross):'-'],[s.val?pct(s.ny):'-'],[num(s.net),sg(s.net)]]}},
+properties:{h:[['Property'],['Type'],['Status'],['Value',1],['Gross yield',1],['Net yield 12m',1],['Net income',1]],
+ r:x=>{const s=pstat(x),o=occ(x);return[`<b>${e(x.name)}</b><div class="mu">${e(x.loc)}</div>`,e(x.type),`<span class="tag">${o}</span> ${x.status!='Owned'&&x.status!='Sold'?e(x.status):''}${x.status=='Sold'?`<div class="mu">Profit on sale ${num(s.sale)}</div>`:''}`,[num(s.val)],[s.val?pct(s.gross):'-'],[s.val?pct(s.ny):'-'],[num(s.net),sg(s.net)]]}},
 leases:{h:[['Tenant'],['Property'],['Start'],['End'],['Frequency'],['State'],['Rent',1],['Deposit',1]],
  r:x=>{const a=isActive(x),d=daysTo(x.end);return[`<b>${e(x.tenant)}</b>`,e(pname(x.property)),e(x.start),e(x.end),e(x.freq),a?(d<=60?`<span class="neg">Ends in ${d} days</span>`:'Active'):(x.end<today()?'Expired':'Starts later'),[num(x.rent)],[num(x.deposit)+(x.depst=='Returned'?' (returned)':'')]]},t:{7:x=>x.depst=='Returned'?0:x.deposit}},
 rent:{h:[['Date'],['Tenant'],['Property'],['Period'],['Method'],['Due',1],['Received',1],['Balance',1]],
@@ -355,7 +358,7 @@ function field(key,t,o,val){const r=o?'':' required',vv=e(val??'');
  if(Array.isArray(t))return`<select name="${key}">${(val&&!t.includes(val)?[...t,val]:t).map(x=>`<option${x==val?' selected':''}>${e(x)}</option>`).join('')}</select>`;
  return`<input name="${key}" value="${vv}"${r}>`}
 function form(k,id){const m=M[k],x=id?db[k].find(r=>r.id==id):null;
- $('#ov').innerHTML=`<div class="ov"><form class="dlg" id="f" data-k="${k}" data-id="${e(id||'')}" role="dialog" aria-modal="true"><div class="tb"><span>${id?'Edit – '+m.t:m.add}</span><button type="button" data-close aria-label="Close">✕</button></div><div class="in">${m.f.filter(f=>!(id&&(f[0]=='count'||f[0]=='every'))).map(([key,l,t,o])=>`<label>${l}${field(key,t,o,x&&x[key])}</label>`).join('')}</div><div class="ft"><span id="err" class="neg"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn k">Save</button></div></form></div>`;
+ $('#ov').innerHTML=`<div class="ov"><form class="dlg" id="f" data-k="${k}" data-id="${e(id||'')}" role="dialog" aria-modal="true"><div class="tb"><span>${id?'Edit – '+m.t:m.add}</span><button type="button" data-close aria-label="Close">✕</button></div><div class="in">${m.f.filter(f=>!(id&&(f[0]=='count'||f[0]=='every'||f[0]=='rooms'))).map(([key,l,t,o])=>`<label>${l}${field(key,t,o,x&&x[key])}</label>`).join('')}</div><div class="ft"><span id="err" class="neg"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn k">Save</button></div></form></div>`;
  const first=$('#f .in input:not([type=hidden]),#f .in select');if(first)first.focus()}
 
 /* ---------- backup ---------- */
@@ -394,7 +397,8 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target,fd
  const k=f.dataset.k,id=f.dataset.id,m=M[k],v={};
  m.f.forEach(([key,,t])=>{const x=fd.get(key);v[key]=t=='number'&&x!==''&&x!==null?+x:(x||'')});
  const r=m.mk(v,id);if(typeof r=='string')return $('#err').textContent=r;
- if(id)db[k]=db[k].map(x=>x.id==id?{...x,...r,id}:x);else db[k].push(...[].concat(r).map(a=>({id:uid(),...a})));save();$('#ov').innerHTML='';render()});
+ if(id)db[k]=db[k].map(x=>x.id==id?{...x,...r,id}:x);else{const added=[].concat(r).map(a=>({id:uid(),...a}));db[k].push(...added);
+  if(k=='properties')for(let i=1;i<=Math.min(Math.round(n(v.rooms)),50);i++)db.beds.push({id:uid(),property:added[0].id,room:'Room '+i,bed:'Room '+i,rent:0,lease:'',use:'To rent'})}save();$('#ov').innerHTML='';render()});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id=='from'||t.id=='to'){flt[t.id]=t.value;return render()}
  if(t.id=='prop'){flt.prop=t.value;return render()}
@@ -402,8 +406,6 @@ document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id!='imp')return;const fl=t.files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>restore(rd.result);rd.readAsText(fl)});
 /* ================= added modules ================= */
 const monthsOn=(s,k)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1+k,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(d,last)).padStart(2,'0')};
-const VATF=['vat','VAT (amount entered includes it)',['No VAT / exempt','Includes VAT'],'o'];
-M.rent.f.push(VATF);M.expenses.f.push(VATF);
 M.capital.f.splice(3,0,['property','Property (for partner money)','propg','o']);
 M.capital.i=x=>[x.party,x.type+' · '+x.date,x.amount,0];
 
@@ -436,16 +438,19 @@ function chequeGaps(){const out=[];db.properties.forEach(p=>{
 
 /* ---------- rooms and beds ---------- */
 const bedLease=b=>db.leases.find(l=>l.id==b.lease&&l.property==b.property&&isActive(l));
+const isVacant=b=>b.use!='Own use'&&!bedLease(b);
+const bedWho=b=>b.use=='Own use'?'Own use':(bedLease(b)||{}).tenant||'Vacant';
 M.beds={t:'Beds and rooms',add:'New bed or room',
- f:[['property','Property','prop'],['room','Room name','text'],['bed','Bed label','text','o'],['rent','Asking rent a month','number','o'],['lease','Tenant (from leases)','leaseo','o'],['count','How many beds to create','number','o']],
+ f:[['property','Property','prop'],['room','Room name','text'],['bed','Bed label','text','o'],['rent','Asking rent a month','number','o'],['use','Use',['To rent','Own use'],'o'],['lease','Tenant','leaseo','o'],['count','How many beds to create','number','o']],
  mk(v,id){if(!pr(v.property))return'Add a property first.';const l=v.lease&&db.leases.find(x=>x.id==v.lease);if(l&&l.property!=v.property)return'That tenant\'s lease is for another property.';
-  const base={property:v.property,room:v.room,rent:n(v.rent),lease:v.lease||''},count=id?1:Math.round(n(v.count))||1;if(count>50)return'Add at most 50 beds at a time.';
+  if(v.use=='Own use'&&v.lease)return'An own-use room cannot have a tenant.';
+  const base={property:v.property,room:v.room,rent:n(v.rent),lease:v.lease||'',use:v.use||'To rent'},count=id?1:Math.round(n(v.count))||1;if(count>50)return'Add at most 50 beds at a time.';
   if(count==1)return id?{...base,bed:v.bed}:[{...base,bed:v.bed||'Bed 1'}];
   return Array.from({length:count},(_,i)=>({...base,lease:i?'':base.lease,bed:(v.bed||'Bed')+' '+(i+1)}))},
- sum:()=>{const B=db.beds,o=B.filter(bedLease);return[['Beds',B.length],['Occupied',o.length+' ('+(B.length?pct(o.length/B.length):'-')+')','pos'],['Vacant',B.length-o.length,B.length>o.length?'neg':''],['Rent lost a month',fmt(sum(B.filter(b=>!bedLease(b)),b=>b.rent)),'neg']]}};
+ sum:()=>{const B=db.beds.filter(b=>b.use!='Own use'),o=B.filter(bedLease);return[['Rooms and beds to rent',B.length],['Occupied',o.length+' ('+(B.length?pct(o.length/B.length):'-')+')','pos'],['Vacant',B.length-o.length,B.length>o.length?'neg':''],['Rent lost a month',fmt(sum(B.filter(isVacant),b=>b.rent)),'neg']]}};
 function bedView(){const P=db.properties.filter(p=>db.beds.some(b=>b.property==p.id)&&inProp(p.id));
  return P.map(p=>{const B=db.beds.filter(b=>b.property==p.id).sort((a,b)=>(a.room+a.bed).localeCompare(b.room+b.bed,'en',{numeric:true})),rooms=[...new Set(B.map(b=>b.room))];
-  return`<h3>${e(p.name)}: ${B.filter(bedLease).length} of ${B.length} occupied</h3><div class="beds">${rooms.map(r=>`<div class="room"><b>${e(r)}</b>${B.filter(b=>b.room==r).map(b=>{const l=bedLease(b);return`<button class="bed${l?' full':''}" data-edit="${e(b.id)}" data-k="beds"><span>${e(b.bed)}</span><span>${l?e(l.tenant):'Vacant'}${b.rent?' · '+num(b.rent):''}</span></button>`}).join('')}</div>`).join('')}</div>`}).join('')}
+  return`<h3>${e(p.name)}: ${B.filter(bedLease).length} of ${B.filter(b=>b.use!='Own use').length} rented</h3><div class="beds">${rooms.map(r=>`<div class="room"><b>${e(r)}</b>${B.filter(b=>b.room==r).map(b=>{const l=bedLease(b);return`<button class="bed${l?' full':b.use=='Own use'?' own':''}" data-edit="${e(b.id)}" data-k="beds"><span>${e(b.bed)}</span><span>${e(bedWho(b))}${b.rent&&b.use!='Own use'?' · '+num(b.rent):''}</span></button>`}).join('')}</div>`).join('')}</div>`}).join('')}
 
 /* ---------- partners ---------- */
 M.partners={t:'Partners and profit split',add:'New partner share',
@@ -580,7 +585,7 @@ Object.assign(REG,{
  cheques:{h:[['Due date'],['Property'],['Payee'],['Cheque no.'],['State'],['Amount',1]],t:{5:x=>x.amount},
   r:x=>{const s=chqState(x),ex=chqExp(x);return[e(x.due),e(pname(x.property)),e(x.payee),e(x.number),`<span class="tag ${s=='Overdue'?'neg':s=='Paid'?'pos':''}">${s}</span>${ex?` <span class="mu">${e(ex.date)}</span>`:''}`,[num(x.amount)]]},
   x:x=>chqExp(x)?`<button class="btn s" data-unpay="${e(x.id)}">Undo paid</button>`:`<button class="btn s" data-pay="${e(x.id)}">Mark paid</button>`},
- beds:{h:[['Property'],['Room'],['Bed'],['Tenant'],['Asking rent',1]],t:{4:x=>x.rent},r:x=>{const l=bedLease(x);return[e(pname(x.property)),e(x.room),e(x.bed),l?e(l.tenant):'<span class="neg">Vacant</span>',[num(x.rent)]]}},
+ beds:{h:[['Property'],['Room'],['Bed'],['Tenant'],['Asking rent',1]],t:{4:x=>x.rent},r:x=>{const l=bedLease(x);return[e(pname(x.property)),e(x.room),e(x.bed),isVacant(x)?'<span class="neg">Vacant</span>':e(bedWho(x)),[num(x.rent)]]}},
  partners:{h:[['Partner'],['Property'],['Share %',1]],r:x=>[e(x.party),e(pname(x.property)),[num(x.share)]]}
 });
 REG.rent.x=x=>(x.due-x.paid>0.005?`<button class="btn s" data-col="${e(x.id)}">Collect balance</button>`:'')+`<button class="btn s" data-doc="invoice" data-id="${e(x.id)}">Invoice</button>`+(x.paid>0?`<button class="btn s" data-doc="receipt" data-id="${e(x.id)}">Receipt</button>`:'');
@@ -593,7 +598,7 @@ const baseAlerts=alerts;
 alerts=()=>{const al=[];
  db.cheques.filter(c=>['Overdue','Due soon'].includes(chqState(c))).sort((a,b)=>a.due.localeCompare(b.due)).forEach(c=>al.push([(c.due<today()?'Cheque overdue: ':'Cheque due: ')+pname(c.property),c.payee+' · '+c.due+(c.number?' · no. '+c.number:''),num(c.amount)]));
  chequeGaps().forEach(([p,m])=>al.push(['Check landlord rent: '+p.name,'No payment recorded for '+m.map(ml).join(', '),'']));
- db.properties.forEach(p=>{const v=db.beds.filter(b=>b.property==p.id&&!bedLease(b));if(v.length)al.push(['Vacant beds: '+p.name,v.length+' empty',num(sum(v,b=>b.rent))])});
+ db.properties.forEach(p=>{const v=db.beds.filter(b=>b.property==p.id&&isVacant(b));if(v.length)al.push(['Vacant beds: '+p.name,v.length+' empty',num(sum(v,b=>b.rent))])});
  const base=baseAlerts(),rows_=al.map(a=>tr([`<b>${e(a[0])}</b>`,e(a[1]),[a[2],'neg']]));
  if(!rows_.length)return base;return base?base.replace('<tbody>','<tbody>'+rows_.join('')):'<h2>Needs attention</h2>'+table([['Item'],['Detail'],['Amount',1]],rows_)};
 Object.assign(VIEW,{coa,journal:journalView,trial,vat:vatView,import:importView});
@@ -625,12 +630,12 @@ function tenants(){const L=db.leases.filter(l=>inProp(l.property)).sort((a,b)=>(
  return head('Tenants and deposits',(flt.prop=='*'?'All properties':e(pname(flt.prop)))+' &nbsp;|&nbsp; '+e(db.co.cur))
  +kpis([['Current tenants',L.filter(isActive).length],['Deposits held',num(sum(held,l=>l.deposit))],['Rent outstanding',num(sum(L,owes)),sum(L,owes)>0.005?'neg':''],['Rent a month (current)',num(sum(L.filter(isActive),l=>annual(l)/12))]])
  +'<p class="row noprint" style="margin:14px 0"><button class="btn k" data-add="leases">+ New tenant</button></p>'
- +table([['Tenant'],['Property'],['Room or bed'],['Phone'],['Status'],['Rent',1],['Deposit',1],['Deposit status'],['Received',1],['Balance',1],['']],
-  L.map(l=>tr([`<b>${e(l.tenant)}</b>`,e(pname(l.property)),e(bedsOf(l)||'-'),e(l.phone||'-'),isActive(l)?'Current':l.end<today()?'Ended':'Starts later',[num(l.rent)],[num(l.deposit)],e(l.depst||'Held')+(l.depDate?`<div class="mu">${e(l.depDate)}</div>`:''),[num(sum(rentOf(l),x=>x.paid)),'pos'],[dash0(owes(l)),'neg'],`<button class="btn s noprint" data-tenant="${e(l.id)}">Open</button>`])),
-  tr(['Total','','','','',[''],[num(sum(held,l=>l.deposit))],'held',[num(sum(L.flatMap(rentOf),x=>x.paid))],[num(sum(L,owes))],''],'tot'),'No tenants yet. Add one, or load them all from Import from Excel.')}
+ +table([['Tenant'],['Property and room'],['Lease'],['Rent',1],['Deposit',1],['Received',1],['Balance',1],['']],
+  L.map(l=>{const d=daysTo(l.end);return tr([`<b>${e(l.tenant)}</b><div class="mu">${e(l.phone||'')}</div>`,`${e(pname(l.property))}<div class="mu">${e(bedsOf(l)||'No room linked')}</div>`,`${e(l.start)} to ${e(l.end)}<div class="${isActive(l)&&d<=60?'neg':'mu'}">${isActive(l)?(d<=60?'Ends in '+d+' days':'Current'):l.end<today()?'Ended':'Starts later'} · ${e(l.freq)}</div>`,[num(l.rent)],[num(l.deposit)+`<div class="mu">${e(l.depst||'Held')}${l.depDate?' · '+e(l.depDate):''}</div>`],[num(sum(rentOf(l),x=>x.paid)),'pos'],[dash0(owes(l)),'neg'],actions('leases',l,`<button class="btn s" data-tenant="${e(l.id)}">Open</button>`)])}),
+  tr(['Total','','',[''],[num(sum(held,l=>l.deposit))+' held'],[num(sum(L.flatMap(rentOf),x=>x.paid))],[num(sum(L,owes))],''],'tot'),'No tenants yet. Add one, or load them all from Import from Excel.')}
 function tenant(){const l=db.leases.find(x=>x.id==curT);if(!l)return tenants();const R=rentOf(l).sort((a,b)=>b.period.localeCompare(a.period));
  return head(e(l.tenant),e(pname(l.property))+(bedsOf(l)?' &nbsp;|&nbsp; '+e(bedsOf(l)):'')+(l.phone?' &nbsp;|&nbsp; '+e(l.phone):'')+' &nbsp;|&nbsp; Statement '+today())
- +`<p class="row noprint" style="margin-bottom:14px"><button class="btn" data-p="tenants">← All tenants</button><button class="btn" data-edit="${e(l.id)}" data-k="leases">Edit tenant</button>${n(l.deposit)>0?`<button class="btn" data-doc="deposit" data-id="${e(l.id)}">Deposit receipt</button>`:''}<button class="btn k" data-add="rent">+ Rent entry</button></p>`
+ +`<p class="row noprint" style="margin-bottom:14px"><button class="btn" data-p="tenants">← All tenants</button><button class="btn" data-edit="${e(l.id)}" data-k="leases">Edit tenant</button><button class="btn" data-del="${e(l.id)}" data-k="leases">Delete</button>${n(l.deposit)>0?`<button class="btn" data-doc="deposit" data-id="${e(l.id)}">Deposit receipt</button>`:''}<button class="btn k" data-add="rent">+ Rent entry</button></p>`
  +kpis([['Rent per payment',num(l.rent)],['Deposit',num(l.deposit)],['Total received',num(sum(R,x=>x.paid)),'pos'],['Balance due',num(owes(l)),owes(l)>0.005?'neg':'']])
  +'<h2>Lease and deposit</h2>'+table([['Detail'],['Value']],[['Lease',l.start+' to '+l.end+', '+l.freq],['Deposit status',l.depst||'Held'],['Deposit received on',l.depDate||'-'],['Deposit paid by',l.depMethod||'-'],['Deposit returned on',l.depRef||'-'],['Note',l.depNote||'-']].map(a=>tr([a[0],e(a[1])])))
  +'<h2>Rent history</h2>'+table([['Month'],['Date'],['Invoice'],['Receipt'],['Due',1],['Received',1],['Balance',1],['']],R.map(x=>tr([ml(x.period),e(x.date),e(x.inv||'-'),e(x.rcpt||'-'),[num(x.due)],[num(x.paid),'pos'],[dash0(x.due-x.paid),'neg'],actions('rent',x,REG.rent.x(x))])),tr(['Total','','','',[num(sum(R,x=>x.due))],[num(sum(R,x=>x.paid))],[num(owes(l))],''],'tot'),'No rent entries yet.')}
@@ -680,7 +685,7 @@ function planTenants(){const low=s=>String(s).trim().toLowerCase(),flat=s=>low(s
   let b=null,newBed=false,link=false;
   if(room){const label=bed||room;b=[...db.beds,...beds].find(x=>x.property==p.id&&low(x.room)==low(room)&&low(x.bed)==low(label));
    if(!b){b={id:uid(),property:p.id,room,bed:label,rent:toNum(get(r,'rent'))||0,lease:l?l.id:''};beds.push(b);newBed=true}
-   else if(l&&!bedLease(b)&&!usedBeds.has(b.id)){links.push([b.id,l.id]);usedBeds.add(b.id);link=true}}
+   else if(l&&isVacant(b)&&!usedBeds.has(b.id)){links.push([b.id,l.id]);usedBeds.add(b.id);link=true}}
   if(added||newBed||link)ready.push({property:p.id,room,bed,tenant:name,rent:l?l.rent:0,deposit:l?l.deposit:0});else if(!name||l)no('already in your records')});
  return{ready,skip,leases,beds,links}}
 const basePlan=plan;plan=()=>IMP.kind=='leases'?planTenants():basePlan();
@@ -692,6 +697,81 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tenant],
  if(d.act=='mkinv'){makeInvoices(invMonth);return render()}
  if(d.act=='allinv'){const R=monthRent(invMonth);showDocs('Invoices '+ml(invMonth),R.map(x=>paper('invoice',x).html));render()}});
 document.addEventListener('change',ev=>{if(ev.target.id=='invm'&&ev.target.value){invMonth=ev.target.value;render()}});
+/* ================= Excel backup to a chosen folder ================= */
+const CRC=Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+const crc32=u=>{let c=0xffffffff;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xffffffff)>>>0};
+function zip(files){const te=new TextEncoder(),parts=[],central=[];let off=0;const u16=v=>[v&255,v>>8&255],u32=v=>[...u16(v&0xffff),...u16(v>>>16)];
+ files.forEach(([name,text])=>{const nm=te.encode(name),data=te.encode(text),common=[...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(crc32(data)),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)];
+  const local=new Uint8Array([...u32(0x04034b50),...common]);parts.push(local,nm,data);
+  central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...common,...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);off+=local.length+nm.length+data.length});
+ const size=central.reduce((s,p)=>s+p.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(size),...u32(off),...u16(0)]);
+ return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+
+function sheetData(){const keep={...flt};Object.assign(flt,{from:'',to:'',prop:'*'});
+ try{const D=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?{d:v}:(v||''),r2=v=>Math.round(n(v)*100)/100,P=profit();let bal=0;
+ return[
+  ['Summary',['Property','Rent received','Expenses','Net profit'],[...P.flats.map(f=>[f.name,r2(f.inc),r2(f.exp),r2(f.net)]),['All',r2(P.inc),r2(P.exp),r2(P.net)]]],
+  ['Tenants and deposits',['Tenant','Property','Room or bed','Phone','Start','End','Rent','Frequency','Deposit','Deposit status','Deposit received on','Paid by','Returned on','Note','Rent received','Balance due'],
+   db.leases.map(l=>[l.tenant,pname(l.property),bedsOf(l),l.phone||'',D(l.start),D(l.end),n(l.rent),l.freq,n(l.deposit),l.depst||'Held',D(l.depDate),l.depMethod||'',D(l.depRef),l.depNote||'',r2(sum(rentOf(l),x=>x.paid)),r2(owes(l))])],
+  ['Rent',['Date','Tenant','Property','Month','Method','Due','Received','Balance','Invoice','Receipt'],db.rent.map(x=>[D(x.date),x.tenant,pname(x.property),x.period,x.method,n(x.due),n(x.paid),r2(x.due-x.paid),x.inv||'',x.rcpt||''])],
+  ['Expenses',['Date','Property','Treatment','Category','Description','Amount'],db.expenses.map(x=>[D(x.date),pname(x.property),x.kind,x.category,x.note||'',n(x.amount)])],
+  ['Landlord cheques',['Due date','Property','Payee','Cheque number','Amount','State'],db.cheques.map(c=>[D(c.due),pname(c.property),c.payee,c.number||'',n(c.amount),chqState(c)])],
+  ['Beds and rooms',['Property','Room','Bed','Tenant','Asking rent'],db.beds.map(b=>{return[pname(b.property),b.room,b.bed,bedWho(b),n(b.rent)]})],
+  ['Properties',['Name','Type','Status','Location','Date','Price','Costs','Market value'],db.properties.map(p=>[p.name,p.type,p.status,p.loc||'',D(p.date),n(p.price),n(p.fees),n(p.value)])],
+  ['Loans',['Lender','Property','Start','Borrowed','Rate %','Balance'],db.loans.map(l=>[l.lender,pname(l.property),D(l.date),n(l.amount),n(l.rate),r2(lbal(l))])],
+  ['Loan payments',['Date','Loan','Principal','Interest'],db.loanpay.map(x=>[D(x.date),lname(x.loan),n(x.principal),n(x.interest)])],
+  ['Capital',['Date','Owner or partner','Type','Property','Amount'],db.capital.map(x=>[D(x.date),x.party,x.type,x.property?pname(x.property):'',n(x.amount)])],
+  ['Partners',['Partner','Property','Share %'],db.partners.map(x=>[x.party,pname(x.property),n(x.share)])],
+  ['Cash ledger',['Date','Entry','Property','Details','Money in','Money out','Balance'],movements().map(x=>{bal+=x.amt;return[D(x.d),x.type,x.p?pname(x.p):'General',x.desc,x.amt>0?r2(x.amt):0,x.amt<0?r2(-x.amt):0,r2(bal)]})]
+ ].filter(s=>!/^Loan/.test(s[0])||s[2].length)}finally{Object.assign(flt,keep)}}
+function workbook(){const S=sheetData(),x=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):'')+String.fromCharCode(65+i%26),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='http://schemas.openxmlformats.org/',R=NS+'officeDocument/2006/relationships';
+ const cell=(v,ref,head_)=>v&&v.d?`<c r="${ref}" s="2"><v>${Date.parse(v.d+'T00:00:00Z')/864e5+25569}</v></c>`:typeof v=='number'&&isFinite(v)?`<c r="${ref}" s="3"><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"${head_?' s="1"':''}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+ const sheet=([,heads,rows_])=>`${H}<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${heads.map((h,i)=>`<col min="${i+1}" max="${i+1}" width="${Math.min(40,Math.max(12,h.length+3,...rows_.slice(0,200).map(r=>String(r[i]&&r[i].d||r[i]||'').length+2)))}" customWidth="1"/>`).join('')}</cols><sheetData>${[heads,...rows_].map((r,j)=>`<row r="${j+1}">${r.map((v,i)=>cell(v,col(i)+(j+1),!j)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+ const styles=`${H}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.##"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E1E1C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`.replace(/<numFmts.*<\/numFmts>/,'<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>');
+ const ct='application/vnd.openxmlformats-';
+ return zip([
+  ['[Content_Types].xml',`${H}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="${ct}package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}officedocument.spreadsheetml.styles+xml"/>${S.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${ct}officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${H}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${H}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${S.map((s,i)=>`<sheet name="${x(s[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${NS}package/2006/relationships">${S.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${S.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',styles],
+  ...S.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheet(s)])])}
+
+/* the chosen folder is remembered in this browser */
+let folder=null,backupNote='';
+const canPick=()=>typeof window.showDirectoryPicker=='function';
+const store=mode=>new Promise((ok,no)=>{const o=indexedDB.open('estate-backup',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>ok(o.result.transaction('kv',mode).objectStore('kv'))});
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const lastBackup=()=>{try{return localStorage.getItem('estate.lastBackup')||''}catch(_){return''}};
+async function chooseFolder(){const h=await window.showDirectoryPicker({id:'estate-backup',mode:'readwrite'});folder=h;try{await req((await store('readwrite')).put(h,'dir'))}catch(_){}return h}
+async function write(dir,name,blob){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(blob);await w.close()}
+async function backupNow(){const stamp=today(),xl=`Property accounts ${stamp}.xlsx`,js=`Property accounts ${stamp} restore.json`;
+ try{const book=workbook(),data=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  if(canPick()){if(!folder)await chooseFolder();
+   const opt={mode:'readwrite'};if(folder.queryPermission&&await folder.queryPermission(opt)!='granted'&&await folder.requestPermission(opt)!='granted')throw new Error('Permission to write to the folder was not given.');
+   await write(folder,xl,book);await write(folder,js,data);backupNote=`Saved ${xl} and its restore file in the folder "${folder.name}".`}
+  else{[[xl,book],[js,data]].forEach(([name,blob])=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()});backupNote='This browser cannot save to a chosen folder, so the files went to Downloads.'}
+  try{localStorage.setItem('estate.lastBackup',stamp)}catch(_){}}
+ catch(x){backupNote=x&&x.name=='AbortError'?'No folder chosen, so nothing was saved.':x&&x.name=='NotFoundError'?'The backup folder was not found. Choose it again in Settings and backup.':'Backup failed: '+(x&&x.message||x)}
+ render()}
+const folderText=()=>!canPick()?'This browser cannot save to a chosen folder. Use Chrome or Edge on a computer. Backups will go to Downloads.':folder?`Folder: <b>${e(folder.name)}</b>`:'No folder chosen yet.';
+const baseSettings=VIEW.settings;
+VIEW.settings=()=>baseSettings().replace('<h2>Your data</h2>',`<h2>Daily backup to Excel</h2><div class="set" style="margin-bottom:22px"><p>${folderText()}</p><div class="row">${canPick()?'<button class="btn" data-act="folder">'+(folder?'Change folder':'Choose folder')+'</button>':''}<button class="btn k" data-act="backup">Back up now</button></div><p class="mu">Last backup: ${e(lastBackup()||'never')}. Each day saves an Excel file to read and a restore file to bring your data back.</p></div><h2>Your data</h2>`);
+const baseRender=render;
+render=()=>{baseRender();const last=lastBackup();$('#st').insertAdjacentHTML('beforeend',`<span class="${last==today()?'pos':'neg'}">${last==today()?'Backed up today':last?'Last backup '+e(last):'Not backed up yet'}</span>`);
+ $('#bkmsg').textContent=backupNote;$('#bkmsg').hidden=!backupNote};
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-act]');if(!t){return}const a=t.dataset.act;
+ if(a=='backup')return backupNow();
+ if(a=='folder')return chooseFolder().then(h=>{backupNote='Backup folder set to "'+h.name+'".';render()},x=>{if(!x||x.name!='AbortError'){backupNote='That folder could not be used. Try a new folder inside Documents.';render()}});
+ if(a=='hidemsg'){backupNote='';render()}});
+if(canPick())store('readonly').then(s=>req(s.get('dir'))).then(h=>{if(h){folder=h;render()}}).catch(()=>{});
+/* ================= screens kept for a rent-and-sublet business ================= */
+const HIDE=new Set(['leases','coa','journal','trial','vat','balance']),FULL=NAV.map(([g,a])=>[g,[...a]]);
+M.leases.t='Tenant';M.leases.add='New tenant';
+const shown=k=>!HIDE.has(k)&&(db.loans.length>0||(k!='loans'&&k!='loanpay'));
+const fullRender=render;
+render=()=>{NAV.splice(0,NAV.length,...FULL.map(([g,a])=>[g,a.filter(([k])=>shown(k))]));fullRender()};
 render();
 </script>
 </body>
